@@ -4,7 +4,7 @@
 
 本人が選んだ新しい進め方は「研究論文から手法を選び、全体像と具体例を学び、実装し、対局成績で効果を測る」。前テーマ「静止探索で取り合いの見落としを減らす」はTask 1〜4を実装・検証し、独立レビュー・main統合・push・取り込み先検証・最後の理解確認まで完了した。本人は一局面診断だけでは実戦で十分な時間を割けるか不明と答え、回答を[学習記録](learning/quiescence-search.md)へ記録した。その時点の診断コマンドは開発用で、通常CLI・USIには未接続だった。今回、q2/q4を通常CLIへ接続したがUSIは未接続で、時間内に十分探索できるか・対局成績へ効果があるかは未検証。前テーマの合意・実績は[設計](plans/2026-11-07-quiescence-search-design.md)、[実装計画](plans/2026-11-07-quiescence-search-implementation-plan.md)、[学習記録](learning/quiescence-search.md)を参照する。
 
-新セッションで候補1を開始し、通常CLI接続と一手ごとの分析ログ、10分＋秒読み30秒・平手から先後入替の4局予備観察を設計した。[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)と[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)は本人承認済み。Task 1〜3の実装・関連検証・独立レビューを完了し、全体検証と4局は未着手。main統合・pushは未承認。本比較とShogiHomeの具体条件は4局の後に相談する。合意と未決は[今回の学習記録](learning/quiescence-search-game-evaluation.md)、進行は[再開案内](resume.md)を参照する。
+新セッションで候補1を開始し、通常CLI接続と一手ごとの分析ログ、10分＋秒読み30秒・平手から先後入替の4局予備観察を設計した。[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)と[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)は本人承認済み。Task 1〜3の実装・レビュー後、Task 4で比較CLIの回帰を修正し、全1,173テスト・97モジュールと通常CLIログを実プロセス確認済み。4局と全Task最終レビューは未実施。main統合・pushは未承認。本比較とShogiHomeの具体条件は4局の後に相談する。合意と未決は[今回の学習記録](learning/quiescence-search-game-evaluation.md)、進行は[再開案内](resume.md)を参照する。
 
 前の主線「駒得以外の局面評価を育てる」は本人判断で一区切り。比較・分析CLIや通常CLI・USI接続は完了済みの補助テーマ。旧主線からの保留目標は「成りに近づく進行度」と比較CLI全量30分目標、別の実践保留はShogiHomeでのU候補対局。これらは次テーマの必須条件へ自動追加しない。以前の「新しい大テーマを決める」の開始状態は[当時の引き継ぎ](handover-next-major-theme.md)に保存する。
 

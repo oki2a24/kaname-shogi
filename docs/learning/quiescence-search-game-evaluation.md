@@ -75,6 +75,14 @@ Python 3.15.2、Ruff 0.16.10と固定依存版一致、hooksPath `.githooks`、�
 - **制約**：ログはCVC限定なので、人間の`resign`操作はログ経路から到達できず、投了イベントは未検証。既存の非ログCLIテストが人間の投了操作を補完する。4局の実行・全体テストはまだ行っていない。109件のCLI関連テストは全体テストの代替ではない。
 - **Refactor・独立レビュー**：変更範囲が一手結果のイベント境界と例外変換に留まるためRefactor不要と判断。独立レビューはCritical 0 / Important 1 / Minor 0。Importantはevent sink中断後の再書込で、テストRed・修正・再レビューを経て解消し、Critical/Importantの残件なし。Ruff import整理・format・check成功。実装計画のTask 3実績に詳細を記録する。
 
+## Task 4途中：全体検証で見つけた比較CLI互換性回帰（2026-11-07）
+
+- **再現**：通常CLI接続後の初回全体実行は1,173テスト・97モジュール中、比較系15モジュールが失敗。失敗モジュールだけを直列再実行しても15/15失敗したためworker競合ではない。代表エラーは`KeyError: FOUR_PLY_ALPHA_BETA_Q2`。
+- **原因と修正**：q2/q4を`MoveSelectionPolicy`へ加えたTask 1後、比較summary生成と分析summary読み込みが全enumを走査し、比較CLI用の方式名表にないq2/q4まで出力しようとしていた。比較方式として未許可のq2/q4を、`comparison.py`と`comparison_result_io.py`のsummary方式列挙から除外した。通常CLIのq2/q4・比較CLIの許可一覧・既存方式順は変更していない。
+- **Red/Greenと範囲**：既存の`test_summary_adds_b1_timing_only_when_b1_is_part_of_the_comparison`を単独で実行し、未登録q2のKeyErrorを含む失敗を再現。その後、失敗していた比較系15モジュール・137テストが直列実行で成功。全体1,173テスト・97モジュールが19.222秒で成功し、Ruff・format check・差分検査も成功した。
+- **実プロセス確認**：CVCの通常CLIをRandom同士・0分/30秒で起動し、一手結果がJSONLへflushされた後Ctrl-Cを送り、開始・探索開始・一手結果・終局を読み戻した。終局reasonは`keyboard_interrupt`、statusは`interrupted`、プロセス終了コード0。平手初期局面から数手が高速に進んだため、完了着手1手と中断時の未完了turn_startが記録された。ログは一時ディレクトリで削除され、予備4局の成果物ではない。
+- **独立レビュー**：回帰修正の独立レビューはCritical 0 / Important 0 / Minor 0。summary順序の明示assertionという任意提案について、既存のV/U比較policyテストが旧方式の列挙順tupleを直接検査していることを確認し、追加変更しない。Task 4の4局予備観察・全Task最終レビューは未実施。
+
 ## 次への問い
 
-次の作業はTask 4の全体テスト、短いログ接続確認、承認済み4局の実施・照合・分析。4局の勝敗から棋力を結論しない。その記録を確認した後、本比較の方式・局数・先後条件とShogiHomeでの確認条件を一問ずつ決める。
+次の作業は回帰修正をコミットし、最終preflight後に承認済み4局を実施・照合・分析すること。4局の勝敗から棋力を結論しない。その記録を確認した後、本比較の方式・局数・先後条件とShogiHomeでの確認条件を一問ずつ決める。
