@@ -4,7 +4,7 @@
 
 研究論文を手がかりに手法を実装し、対局成績で効果を測る主線を継続している。前テーマの静止探索は診断実装・main統合・取り込み先検証・最後の理解確認まで完了。今回、q2/q4を通常CLIの9/10番へ接続し、CVC一局の分析ログを追加した。USIには接続しておらず、実戦時間内に使えるか・対局成績に効果があるかは4局の予備観察前で未確認。
 
-本人との対話で、10分＋秒読み30秒、平手からbaseline対q2・baseline対q4を先後入替で計4局の予備観察、通常CLIを先に接続し一手ごとの探索情報と時計判定をログに残す方針を合意した。[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)と[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)は本人が明示承認済み。Task 1〜3実装に続き、Task 4の比較CLI回帰修正（`3ffb1505`）・実プロセスログ確認・全体テストを完了した。次はTask 1〜4の最終ブランチレビューと4局開始前のpreflight。その後、4局を実施・照合・分析する。本比較の方式・局数・開始条件、USI接続、ShogiHomeの具体条件は未決定。main統合・pushは未承認。
+本人との対話で、10分＋秒読み30秒、平手からbaseline対q2・baseline対q4を先後入替で計4局の予備観察、通常CLIを先に接続し一手ごとの探索情報と時計判定をログに残す方針を合意した。[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)と[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)は本人が明示承認済み。Task 1〜3実装に続き、Task 4の比較CLI回帰修正（`3ffb1505`）・実プロセスログ確認・全体テスト・不完全ログの合成確認・全Task独立レビューを完了した。最終レビューはCritical 0 / Important 0 / Minor 0。次はこの記録をコミットし、4局開始前のpreflightを行ってから承認済み4局を実施・照合・分析する。本比較の方式・局数・開始条件、USI接続、ShogiHomeの具体条件は未決定。main統合・pushは未承認。
 
 ## 今回の実装状態
 

@@ -81,8 +81,9 @@ Python 3.15.2、Ruff 0.16.10と固定依存版一致、hooksPath `.githooks`、�
 - **原因と修正**：q2/q4を`MoveSelectionPolicy`へ加えたTask 1後、比較summary生成と分析summary読み込みが全enumを走査し、比較CLI用の方式名表にないq2/q4まで出力しようとしていた。比較方式として未許可のq2/q4を、`comparison.py`と`comparison_result_io.py`のsummary方式列挙から除外した。通常CLIのq2/q4・比較CLIの許可一覧・既存方式順は変更していない。
 - **Red/Greenと範囲**：既存の`test_summary_adds_b1_timing_only_when_b1_is_part_of_the_comparison`を単独で実行し、未登録q2のKeyErrorを含む失敗を再現。その後、失敗していた比較系15モジュール・137テストが直列実行で成功。全体1,173テスト・97モジュールが19.222秒で成功し、Ruff・format check・差分検査も成功した。
 - **実プロセス確認**：CVCの通常CLIをRandom同士・0分/30秒で起動し、一手結果がJSONLへflushされた後Ctrl-Cを送り、開始・探索開始・一手結果・終局を読み戻した。終局reasonは`keyboard_interrupt`、statusは`interrupted`、プロセス終了コード0。平手初期局面から数手が高速に進んだため、完了着手1手と中断時の未完了turn_startが記録された。ログは一時ディレクトリで削除され、予備4局の成果物ではない。
-- **独立レビュー**：回帰修正の独立レビューはCritical 0 / Important 0 / Minor 0。summary順序の明示assertionという任意提案について、既存のV/U比較policyテストが旧方式の列挙順tupleを直接検査していることを確認し、追加変更しない。Task 4の4局予備観察・全Task最終レビューは未実施。
+- **不完全ログ検査**：終端イベントなしの合成JSONLは有効3行でも完局0、末尾に改行なしのJSON断片を足した場合も有効3行・部分行あり・完局0とする一時検査に成功した。実ログ分析では改行で終わる有効な`game_end`の`status=completed`だけを完局として数える。
+- **独立レビュー**：回帰修正のTask別レビューはCritical 0 / Important 0 / Minor 0。summary順序の明示assertionという任意提案について、既存のV/U比較policyテストが旧方式の列挙順tupleを直接検査していることを確認し、追加変更しない。Task 4の全体レビューではbase `5b770af227ba6a127cd9d59e533d30522fd1b4f3`からHEAD `8be5f60cec8f000acd3d66ef0510b5712d4bfd93`までのソース・テスト差分を独立確認し、Critical 0 / Important 0 / Minor 0、修正提案なし。4局予備観察は未実施。
 
 ## 次への問い
 
-次の作業はTask 1〜4の最終ブランチレビュー、4局開始前のpreflight、承認済み4局の実施・照合・分析。回帰修正は`3ffb1505`としてコミット済み。4局の勝敗から棋力を結論しない。その記録を確認した後、本比較の方式・局数・先後条件とShogiHomeでの確認条件を一問ずつ決める。
+次の作業はレビュー・合成ログ確認の記録コミット、4局開始前のpreflight、承認済み4局の実施・照合・分析。不完全ログを完局に数えない確認と全Task独立レビューは完了。4局の勝敗から棋力を結論しない。その記録を確認した後、本比較の方式・局数・先後条件とShogiHomeでの確認条件を一問ずつ決める。
