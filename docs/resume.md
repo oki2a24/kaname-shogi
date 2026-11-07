@@ -8,7 +8,7 @@
 
 ## 今回の実装状態
 
-作業先は`/Users/oki2a24/kaname-shogi`、作業ブランチは`codex/quiescence-game-evaluation`。Task 1 `6b0b551d`、Task 2 `6c1cde8b`、Task 3 `aef7764f`、Task 4比較CLI回帰修正`3ffb1505`、レビュー記録`c66fa71d`がコミット済み。失敗した比較系15モジュール・137テストの直列実行と、その後の全1,173テスト・97モジュール（19.222秒）が成功。Ruff check・format check・差分検査とCVCログの実プロセス確認も成功。Python 3.15.2、Ruff 0.16.10（固定版一致）、`core.hooksPath=.githooks`を開始時に確認した。
+作業先は`/Users/oki2a24/kaname-shogi`、作業ブランチは`codex/quiescence-game-evaluation`。Task 1 `6b0b551d`、Task 2 `6c1cde8b`、Task 3 `aef7764f`、Task 4比較CLI回帰修正`3ffb1505`、レビュー記録`c66fa71d`、4局結果記録`627ca0de`がコミット済み。失敗した比較系15モジュール・137テストの直列実行と、その後の全1,173テスト・97モジュール（19.222秒）が成功。Ruff check・format check・差分検査とCVCログの実プロセス確認も成功。Python 3.15.2、Ruff 0.16.10（固定版一致）、`core.hooksPath=.githooks`を開始時に確認した。
 
 4局のログ・標準出力・標準エラー・終了コードと[集計結果](../data/comparison/runs/quiescence-game-evaluation-pilot-2026-11-07/analysis-summary.json)を`data/comparison/runs/quiescence-game-evaluation-pilot-2026-11-07/`に保存した。既存比較出力を変更せず、保全対象の未追跡データも維持している。4局目はログ理由`checkmate`・先手勝ちだが、stdoutは「後手が投了しました」と表示し、勝者のみ一致する。表示と構造化理由の差を記録し、今回の計測後はコード変更していない。
 
