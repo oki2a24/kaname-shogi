@@ -1,10 +1,10 @@
 # 次テーマの候補と選定
 
-## 現在地（2026-11-07、通常CLI接続・4局予備観察完了、本比較前）
+## 現在地（2026-11-08、通常CLI接続・4局予備観察完了、本比較の方式検討中）
 
-本人が選んだ新しい進め方は「研究論文から手法を選び、全体像と具体例を学び、実装し、対局成績で効果を測る」。前テーマ「静止探索で取り合いの見落としを減らす」はTask 1〜4を実装・検証し、独立レビュー・main統合・push・取り込み先検証・最後の理解確認まで完了した。本人は一局面診断だけでは実戦で十分な時間を割けるか不明と答え、回答を[学習記録](learning/quiescence-search.md)へ記録した。その時点の診断コマンドは開発用で通常CLI・USIには未接続だった。今回q2/q4を通常CLIへ接続して平手10分＋30秒の4局を実施し、合法候補はすべて期限内に返った。結果は3引き分け・q4先手1勝だが棋力差は未判定。USIは未接続で、本比較・ShogiHomeの条件は未決定。結果と制約は[今回の学習記録](learning/quiescence-search-game-evaluation.md)、合意は[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)、実績は[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)を参照する。
+本人が選んだ新しい進め方は「研究論文から手法を選び、全体像と具体例を学び、実装し、対局成績で効果を測る」。前テーマ「静止探索で取り合いの見落としを減らす」はTask 1〜4を実装・検証し、独立レビュー・main統合・push・取り込み先検証・最後の理解確認まで完了した。本人は一局面診断だけでは実戦で十分な時間を割けるか不明と答え、回答を[学習記録](learning/quiescence-search.md)へ記録した。その時点の診断コマンドは開発用で通常CLI・USIには未接続だった。今回q2/q4を通常CLIへ接続して平手10分＋30秒の4局を実施し、合法候補はすべて期限内に返った。結果は3引き分け・q4先手1勝だが棋力差は未判定。USIは未接続。本人は本比較の場を通常CLIのCVCとし、ShogiHomeを接続・操作確認に使う提案を了承した。結果と制約は[今回の学習記録](learning/quiescence-search-game-evaluation.md)、合意は[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)、実績は[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)を参照する。
 
-新セッションで候補1を開始し、通常CLI接続と一手ごとの分析ログ、平手10分＋秒読み30秒の4局予備観察を設計・実施した。[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)と[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)は本人承認済み。全1,173テスト・97モジュール、独立レビュー、4局の合法再生と時計照合を完了した。main統合・pushは未承認。次は本比較の方式・局数・条件・判定基準とShogiHomeの具体条件を本人と一問ずつ相談する。合意と実績は[今回の学習記録](learning/quiescence-search-game-evaluation.md)、進行は[再開案内](resume.md)を参照する。
+新セッションで候補1を開始し、通常CLI接続と一手ごとの分析ログ、平手10分＋秒読み30秒の4局予備観察を設計・実施した。[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)と[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)は本人承認済み。全1,173テスト・97モジュール、独立レビュー、4局の合法再生と時計照合を完了した。main統合・pushは未承認。本比較は通常CLIのCVC、ShogiHomeは接続・操作確認という役割分担が合意済み。次は候補方式、続いて局数・先後・判定方法を相談する。合意と実績は[今回の学習記録](learning/quiescence-search-game-evaluation.md)、進行は[再開案内](resume.md)を参照する。
 
 前の主線「駒得以外の局面評価を育てる」は本人判断で一区切り。比較・分析CLIや通常CLI・USI接続は完了済みの補助テーマ。旧主線からの保留目標は「成りに近づく進行度」と比較CLI全量30分目標、別の実践保留はShogiHomeでのU候補対局。これらは次テーマの必須条件へ自動追加しない。以前の「新しい大テーマを決める」の開始状態は[当時の引き継ぎ](handover-next-major-theme.md)に保存する。
 
