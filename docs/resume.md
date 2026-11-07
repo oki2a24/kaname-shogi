@@ -1,16 +1,16 @@
 # 学習・開発の再開案内
 
-## 現在地（2026-11-07、通常CLI接続済み・4局予備観察前）
+## 現在地（2026-11-07、通常CLIの4局予備観察完了・本比較設計前）
 
-研究論文を手がかりに手法を実装し、対局成績で効果を測る主線を継続している。前テーマの静止探索は診断実装・main統合・取り込み先検証・最後の理解確認まで完了。今回、q2/q4を通常CLIの9/10番へ接続し、CVC一局の分析ログを追加した。USIには接続しておらず、実戦時間内に使えるか・対局成績に効果があるかは4局の予備観察前で未確認。
+研究論文を手がかりに手法を実装し、対局成績で効果を測る主線を継続している。前テーマの静止探索は診断実装・main統合・取り込み先検証・最後の理解確認まで完了。今回、q2/q4を通常CLIの9/10番へ接続し、CVC一局の分析ログを追加して承認済み4局を観察した。4局ではq2 52/52・q4 62/62の合法候補が期限内に返り、期限切れなし。USIには未接続で、他局面・他環境での時間保証や成績への棋力効果は未確認。
 
-本人との対話で、10分＋秒読み30秒、平手からbaseline対q2・baseline対q4を先後入替で計4局の予備観察、通常CLIを先に接続し一手ごとの探索情報と時計判定をログに残す方針を合意した。[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)と[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)は本人が明示承認済み。Task 1〜3実装に続き、Task 4の比較CLI回帰修正（`3ffb1505`）・実プロセスログ確認・全体テスト・不完全ログの合成確認・全Task独立レビューを完了した。最終レビューはCritical 0 / Important 0 / Minor 0。次はこの記録をコミットし、4局開始前のpreflightを行ってから承認済み4局を実施・照合・分析する。本比較の方式・局数・開始条件、USI接続、ShogiHomeの具体条件は未決定。main統合・pushは未承認。
+本人との対話で、10分＋秒読み30秒、平手からbaseline対q2・baseline対q4を先後入替で計4局の予備観察、通常CLIを先に接続し一手ごとの探索情報と時計判定をログに残す方針を合意した。[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)と[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)は本人が明示承認済み。4局は3引き分け・q4先手1勝で、棋力差は結論しない。最終ブランチレビューはCritical 0 / Important 0 / Minor 0。不完全ログ検査、全体テスト1,173件/97モジュール、4局の合法再生・時計・最終SFEN照合を完了した。次は本比較の方式・局数・先後条件・判定基準と通常CLI/ShogiHomeの使い分けを一問ずつ相談する。q2/q4のUSI接続、main統合、pushは未承認。
 
 ## 今回の実装状態
 
-作業先は`/Users/oki2a24/kaname-shogi`、作業ブランチは`codex/quiescence-game-evaluation`。Task 1 `6b0b551d`、Task 2 `6c1cde8b`、Task 3 `aef7764f`、Task 4回帰修正`3ffb1505`がコミット済み。失敗した比較系15モジュール・137テストの直列実行と、その後の全1,173テスト・97モジュール（19.222秒）が成功。Ruff check・format check・差分検査とCVCログの実プロセス確認も成功。Python 3.15.2、Ruff 0.16.10（固定版一致）、`core.hooksPath=.githooks`を開始時に確認した。
+作業先は`/Users/oki2a24/kaname-shogi`、作業ブランチは`codex/quiescence-game-evaluation`。Task 1 `6b0b551d`、Task 2 `6c1cde8b`、Task 3 `aef7764f`、Task 4比較CLI回帰修正`3ffb1505`、レビュー記録`c66fa71d`がコミット済み。失敗した比較系15モジュール・137テストの直列実行と、その後の全1,173テスト・97モジュール（19.222秒）が成功。Ruff check・format check・差分検査とCVCログの実プロセス確認も成功。Python 3.15.2、Ruff 0.16.10（固定版一致）、`core.hooksPath=.githooks`を開始時に確認した。
 
-4局はまだ実行していない。比較runの既存出力を流用せず、新しい専用ディレクトリへ局ごとのログと標準出力/標準エラーを保存する計画。予備局の結果は時間面の観察で、少数局の勝敗から方式の強さを結論しない。開始時に確認した保全対象の未追跡データはそのまま保持する。
+4局のログ・標準出力・標準エラー・終了コードと[集計結果](../data/comparison/runs/quiescence-game-evaluation-pilot-2026-11-07/analysis-summary.json)を`data/comparison/runs/quiescence-game-evaluation-pilot-2026-11-07/`に保存した。既存比較出力を変更せず、保全対象の未追跡データも維持している。4局目はログ理由`checkmate`・先手勝ちだが、stdoutは「後手が投了しました」と表示し、勝者のみ一致する。表示と構造化理由の差を記録し、今回の計測後はコード変更していない。
 
 今回開始時に`main`とローカル`origin/main`が`5b770af227ba6a127cd9d59e533d30522fd1b4f3`で一致し、追跡差分なしを確認した。GitHubの最新状態は照会していない。設計・実装計画の開始状態、1,152件/95モジュール・18.838秒のbaselineなどは作成時点の履歴であり、現在の検証結果と区別する。前テーマの背景とAlphaBeta4・q2/q4診断実測は[引き継ぎ](handover-quiescence-search-game-evaluation.md)に保存している。
 
