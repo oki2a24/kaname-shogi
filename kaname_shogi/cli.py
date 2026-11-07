@@ -4,23 +4,27 @@ import random
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import Enum
 
 from . import game_search
 from .cli_clock import CliClock, CliClockSettings
 from .cli_session import CliSession
 from .display import render_position
+from .game_log import GameLogError
 from .game_record import GameRecord
 from .model import BasicPieceType, Side, Square, create_initial_position
 from .move import BoardMove, DropMove, Move
-from .movegen import MoveSelectionPolicy, SearchCompletion, is_game_over
+from .movegen import MoveSelectionPolicy, SearchCompletion, SearchResult, is_game_over
 from .repetition import RepetitionOutcome, RepetitionOutcomeKind, RepetitionTracker
 from .search_control import SearchControl
+from .sfen import SfenPosition, format_sfen
 from .time_management import (
     TimeManagementConfig,
     calculate_search_budget,
     load_time_management_config,
 )
+from .usi_move import format_usi_move
 
 __all__ = (
     "GameMode",
@@ -47,6 +51,8 @@ _MOVE_SELECTION_POLICY_NAMES = {
     MoveSelectionPolicy.TWO_PLY_MATERIAL: "探索手数：二手先読み（駒得）",
     MoveSelectionPolicy.FOUR_PLY_FULL_WIDTH: "探索手数：全幅読み（最大4手）",
     MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA: "探索手数：αβ枝刈り（最大4手）",
+    MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2: "探索手数：αβ四手＋静止探索最大2手（q2）",
+    MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4: "探索手数：αβ四手＋静止探索最大4手（q4）",
     MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE: (
         "一手評価：駒得＋狙われ駒の枚数（10M+U枚数）"
     ),
@@ -153,7 +159,7 @@ def choose_move_selection_policy(
 
     戻り値:
         1ならRANDOM、2なら一手評価10MのMATERIAL、3ならTWO_PLY_MATERIAL、
-        4なら全幅四手、5ならαβ四手、6ならU枚数差を使う
+        4なら全幅四手、5ならαβ四手、9ならq2、10ならq4、6ならU枚数差を使う
         MATERIAL_UNDEFENDED_PIECE、7ならU枚数差+VのMATERIAL_PIECE_THREAT_V1、
         8ならU価値合計差+VのMATERIAL_PIECE_THREAT_VALUE_V1。
         空入力はRANDOMを返す。不正入力では返さず再入力する。
@@ -175,6 +181,8 @@ def choose_move_selection_policy(
         "6": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
         "7": MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
         "8": MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
+        "9": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2,
+        "10": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4,
     }
     side_prefix = (
         "先手の" if side is Side.SENTE else "後手の" if side is Side.GOTE else ""
@@ -194,7 +202,7 @@ def choose_move_selection_policy(
         try:
             return policies[choice]
         except KeyError:
-            output_fn("エラー：一手選択方針を1〜8で選んでください。")
+            output_fn("エラー：表示された番号のいずれかで選んでください。")
 
 
 def _format_move_selection_policy_name(policy: MoveSelectionPolicy) -> str:
@@ -526,6 +534,8 @@ def _run_computer_turn(
     clock: CliClock,
     time_config: TimeManagementConfig,
     now_ns: Callable[[], int],
+    event_sink: Callable[[dict[str, object]], None] | None = None,
+    terminal_sink: Callable[[str, str, Side | None, CliClock], None] | None = None,
 ) -> tuple[CliClock, bool]:
     """共通の制御付き探索から一手を得て、対局時計と成功手を更新する。
 
@@ -538,6 +548,9 @@ def _run_computer_turn(
         clock: 開始時の残り時間を含む現在のCLI時計。
         time_config: 予算計算に使う対局中固定の時間設定。
         now_ns: 探索開始・返却時点を同じ単調時計で読む操作。
+        event_sink: 指定時は探索結果・時計判定・実着手を含む一手イベントを受ける。
+            turn_start保存は探索時計の開始前、結果保存は計時終了後に行う。
+        terminal_sink: 指定時は終局理由・勝者/未裁定・最終時計を受ける。
 
     戻り値:
         更新した時計と続行可否。局面・履歴は時間内に合法手を返した場合だけ進む。
@@ -552,11 +565,27 @@ def _run_computer_turn(
         判定する。抑制結果は手や勝敗へ変換しない。
 
     コンピュータ手に限って計時し、探索前の詰み確認や全合法手生成をせず、USIと
-    同じ `game_search.search_move`、公開予算計算、SearchControlの停止契約を使う。
+    同じ詳細探索境界、公開予算計算、SearchControlの停止契約を使う。
     """
     side = record.current_position.side_to_move
     side_name = "先手" if side is Side.SENTE else "後手"
     output_fn(side_name + "のコンピュータが思考中です。")
+    sfen_before = None
+    turn_id = len(record.moves) + 1
+    if event_sink is not None:
+        sfen_before = format_sfen(
+            SfenPosition(record.current_position, len(record.moves) // 2 + 1)
+        )
+        event_sink(
+            {
+                "event": "turn_start",
+                "turn_id": turn_id,
+                "ply": len(record.moves),
+                "side": side.name.lower(),
+                "policy": move_selection_policy.name,
+                "sfen_before": sfen_before,
+            }
+        )
     started_ns = now_ns()
     budget = calculate_search_budget(
         clock.remaining_ns(side) // 1_000_000,
@@ -565,19 +594,87 @@ def _run_computer_turn(
     )
     control = SearchControl(budget, started_ns, now_ns=now_ns)
     search_position = record.current_position
-    result = game_search.search_move(
+    detailed = game_search.search_move_detailed(
         search_position, move_selection_policy, rng, control
     )
+    if isinstance(detailed, SearchResult):
+        # 旧形式の外部アダプター結果を受けた場合、詳細を推測で補わない。
+        detailed = game_search.GameSearchResult(detailed, None, None, None)
+    if not isinstance(detailed, game_search.GameSearchResult):
+        raise TypeError("詳細探索結果の型が不正です")
+    result = detailed.response
     elapsed_ns = now_ns() - started_ns
     updated_clock = clock.after_turn(side, elapsed_ns)
+    expired = clock.is_expired(side, elapsed_ns)
+    allowed_ns = clock.remaining_ns(side) + clock.settings.byoyomi_ms * 1_000_000
+    move_source = (
+        "none"
+        if result.move is None
+        else "unknown"
+        if detailed.completed_depth is None and detailed.used_fallback is None
+        else "legal_fallback"
+        if detailed.used_fallback
+        else "completed_iteration"
+    )
+
+    def record_turn_result(applied: bool) -> None:
+        if event_sink is None:
+            return
+        event_sink(
+            {
+                "event": "turn_result",
+                "turn_id": turn_id,
+                "ply": len(record.moves) - (1 if applied else 0),
+                "side": side.name.lower(),
+                "policy": move_selection_policy.name,
+                "candidate_move": (
+                    None if result.move is None else format_usi_move(result.move)
+                ),
+                "applied": applied,
+                "elapsed_ns": elapsed_ns,
+                "remaining_before_ns": {
+                    "sente": clock.sente_remaining_ns,
+                    "gote": clock.gote_remaining_ns,
+                },
+                "remaining_after_ns": {
+                    "sente": updated_clock.sente_remaining_ns,
+                    "gote": updated_clock.gote_remaining_ns,
+                },
+                "target_ms": budget.target_ms,
+                "maximum_ms": budget.maximum_ms,
+                "deadline_margin_ns": allowed_ns - elapsed_ns,
+                "expired": expired,
+                "response_completion": result.completion.name.lower(),
+                "search_completion": (
+                    None
+                    if detailed.search_completion is None
+                    else detailed.search_completion.name.lower()
+                ),
+                "completed_depth": detailed.completed_depth,
+                "move_source": move_source,
+                "sfen_before": sfen_before,
+            }
+        )
+
+    def terminal(reason: str, status: str, winner: Side | None) -> None:
+        if terminal_sink is not None:
+            terminal_sink(reason, status, winner, updated_clock)
 
     if result.completion is SearchCompletion.SUPPRESSED:
+        record_turn_result(False)
         output_fn("探索結果が抑制されたため対局を終了しました。")
+        terminal("suppressed", "interrupted", None)
         return updated_clock, False
-    if clock.is_expired(side, elapsed_ns):
+    if expired:
+        record_turn_result(False)
         _output_clock_summary(output_fn, side, elapsed_ns, updated_clock)
         winner_name = "後手" if side is Side.SENTE else "先手"
         output_fn(f"{side_name}が時間切れです。{winner_name}の勝ちです。")
+        terminal(
+            "timeout",
+            "completed",
+            Side.GOTE if side is Side.SENTE else Side.SENTE,
+        )
         return updated_clock, False
     if result.completion not in (
         SearchCompletion.COMPLETE,
@@ -592,15 +689,32 @@ def _run_computer_turn(
     if result.move is None:
         if result.completion is SearchCompletion.INTERRUPTED:
             raise ValueError("通常停止の探索結果に合法手がありません")
+        record_turn_result(False)
         output_fn(_resignation_message(side))
+        terminal(
+            "checkmate",
+            "completed",
+            Side.GOTE if side is Side.SENTE else Side.SENTE,
+        )
         return updated_clock, False
 
     output_fn(side_name + "の指し手: " + _format_selected_move(result.move))
     _apply_selected_move(record, result.move)
+    record_turn_result(True)
     position = record.current_position
     output_fn(render_position(position))
     outcome = repetition_tracker.add_position(position)
     should_continue = not _display_repetition_outcome(outcome, output_fn)
+    if not should_continue:
+        if outcome.kind is RepetitionOutcomeKind.REPETITION:
+            terminal("repetition", "completed", None)
+        elif outcome.kind is RepetitionOutcomeKind.PERPETUAL_CHECK_LOSS:
+            if outcome.losing_side is None:
+                raise ValueError("連続王手負けの結果に敗者がありません")
+            winner = Side.GOTE if outcome.losing_side is Side.SENTE else Side.SENTE
+            terminal("perpetual_check_loss", "completed", winner)
+        elif outcome.kind is RepetitionOutcomeKind.UNRESOLVED_DOUBLE_PERPETUAL_CHECK:
+            terminal("unresolved_double_perpetual_check", "interrupted", None)
     return updated_clock, should_continue
 
 
@@ -687,6 +801,22 @@ def _checkmate_message(side_to_move: Side) -> str:
     return f"詰みです。{winner_name}の勝ちです。"
 
 
+def _repetition_log_result(
+    outcome: RepetitionOutcome,
+) -> tuple[str, str, Side | None]:
+    """千日手終局からログ理由・状態・確定した勝者側を得る。"""
+    if outcome.kind is RepetitionOutcomeKind.REPETITION:
+        return "repetition", "completed", None
+    if outcome.kind is RepetitionOutcomeKind.PERPETUAL_CHECK_LOSS:
+        if outcome.losing_side is None:
+            raise ValueError("連続王手負けの結果に敗者がありません")
+        winner = Side.GOTE if outcome.losing_side is Side.SENTE else Side.SENTE
+        return "perpetual_check_loss", "completed", winner
+    if outcome.kind is RepetitionOutcomeKind.UNRESOLVED_DOUBLE_PERPETUAL_CHECK:
+        return "unresolved_double_perpetual_check", "interrupted", None
+    raise ValueError("継続中の千日手結果は終局ログにできません")
+
+
 def run_game(
     *,
     input_fn: Callable[[], str] = input,
@@ -698,6 +828,8 @@ def run_game(
     clock_settings: CliClockSettings | None = None,
     time_config: TimeManagementConfig | None = None,
     now_ns: Callable[[], int] = time.monotonic_ns,
+    event_sink: Callable[[dict[str, object]], None] | None = None,
+    log_metadata: Mapping[str, object] | None = None,
 ) -> GameRecord:
     """初期局面から、modeが決める担当で対局を進める。
 
@@ -718,6 +850,8 @@ def run_game(
         time_config: コンピュータ探索の予算設定。省略時は対局開始時に一度だけ読む。
             人間対人間では読み込まない。
         now_ns: コンピュータ手の開始・返却時刻を読む同じ単調時計。テストで注入できる。
+        event_sink: 任意の対局イベント保存操作。CVCのみ対応し、探索時計外で呼ぶ。
+        log_metadata: game_startに追加する時計設定・予算・来歴の値。
 
     戻り値:
         詰み、投了、時間切れ、応答抑制、千日手、EOFまたはCtrl-Cで終了した時点の`GameRecord`。
@@ -749,6 +883,10 @@ def run_game(
         `load` 成功後は読込局面の `side_to_move` と `mode` に従って、次の人間入力または
         コンピュータ手へ進む。標準のinputとprintは差し替え可能である。
     """
+    if (
+        event_sink is not None or log_metadata is not None
+    ) and mode is not GameMode.COMPUTER_VS_COMPUTER:
+        raise ValueError("分析ログはコンピュータ同士の対局だけに対応します")
     game_policies = _snapshot_move_selection_policies(mode, move_selection_policies)
     if rng is None:
         rng = random.Random()
@@ -761,13 +899,112 @@ def run_game(
         clock = CliClock.start(clock_settings)
     record = GameRecord(create_initial_position())
     repetition_tracker = RepetitionTracker(record.current_position)
-    output_fn(render_position(record.current_position))
+    log_failed = False
+    game_finished = False
+
+    def emit_event(event: dict[str, object]) -> None:
+        nonlocal log_failed
+        if event_sink is None:
+            return
+        try:
+            event_sink(event)
+        except (EOFError, KeyboardInterrupt) as error:
+            log_failed = True
+            raise GameLogError("イベント保存の中断", error) from error
+        except BaseException:
+            log_failed = True
+            raise
+
+    def finish_game(
+        reason: str,
+        status: str,
+        winner: Side | None,
+        current_clock: CliClock | None,
+        *,
+        error_type: str | None = None,
+    ) -> None:
+        nonlocal game_finished
+        if event_sink is None or game_finished:
+            return
+        emit_event(
+            {
+                "event": "game_end",
+                "status": status,
+                "reason": reason,
+                "winner": None if winner is None else winner.name.lower(),
+                "error_type": error_type,
+                "ply": len(record.moves),
+                "final_sfen": format_sfen(
+                    SfenPosition(record.current_position, len(record.moves) // 2 + 1)
+                ),
+                "remaining_ns": (
+                    None
+                    if current_clock is None
+                    else {
+                        "sente": current_clock.sente_remaining_ns,
+                        "gote": current_clock.gote_remaining_ns,
+                    }
+                ),
+            }
+        )
+        game_finished = True
+
+    def record_terminal(
+        reason: str, status: str, winner: Side | None, current_clock: CliClock
+    ) -> None:
+        finish_game(reason, status, winner, current_clock)
+
     try:
+        if event_sink is not None:
+            start_event: dict[str, object] = {
+                "event": "game_start",
+                "started_at": datetime.now(UTC).isoformat(),
+                "initial_sfen": format_sfen(SfenPosition(record.current_position, 1)),
+                "policies": {
+                    side.name.lower(): policy.name
+                    for side, policy in (
+                        game_policies.items()
+                        if game_policies is not None
+                        else ((side, move_selection_policy) for side in Side)
+                    )
+                },
+            }
+            if clock is None or time_config is None:
+                raise ValueError("分析ログには対局時計と時間設定が必要です")
+            start_event["clock_settings"] = {
+                "initial_time_ms": clock.settings.initial_time_ms,
+                "byoyomi_ms": clock.settings.byoyomi_ms,
+            }
+            start_event["time_config"] = {
+                "allocation_turns": time_config.allocation_turns,
+                "maximum_multiplier": [
+                    time_config.maximum_multiplier.numerator,
+                    time_config.maximum_multiplier.denominator,
+                ],
+                "byoyomi_target_ratio": [
+                    time_config.byoyomi_target_ratio.numerator,
+                    time_config.byoyomi_target_ratio.denominator,
+                ],
+                "response_margin_ms": time_config.response_margin_ms,
+            }
+            if log_metadata is not None:
+                start_event.update(log_metadata)
+                start_event["event"] = "game_start"
+            emit_event(start_event)
+        output_fn(render_position(record.current_position))
         while True:
             position = record.current_position
             if mode.is_human_turn(position.side_to_move):
                 if is_game_over(position):
                     output_fn(_checkmate_message(position.side_to_move))
+                    finish_game(
+                        "checkmate",
+                        "completed",
+                        Side.GOTE
+                        if position.side_to_move is Side.SENTE
+                        else Side.SENTE,
+                        clock,
+                    )
                     return record
             else:
                 if clock is None or time_config is None:
@@ -785,6 +1022,8 @@ def run_game(
                     clock,
                     time_config,
                     now_ns,
+                    emit_event if event_sink is not None else None,
+                    record_terminal if event_sink is not None else None,
                 )
                 if not should_continue:
                     return record
@@ -831,10 +1070,22 @@ def run_game(
                     if _display_repetition_outcome(
                         repetition_tracker.current_outcome, output_fn
                     ):
+                        reason, status, winner = _repetition_log_result(
+                            repetition_tracker.current_outcome
+                        )
+                        finish_game(reason, status, winner, clock)
                         return record
                     continue
                 if isinstance(command, ResignCommand):
                     output_fn(_resignation_message(position.side_to_move))
+                    finish_game(
+                        "resignation",
+                        "completed",
+                        Side.GOTE
+                        if position.side_to_move is Side.SENTE
+                        else Side.SENTE,
+                        clock,
+                    )
                     return record
                 _apply_command(record, command)
             except (ValueError, OSError) as error:
@@ -844,10 +1095,23 @@ def run_game(
             output_fn(render_position(position))
             outcome = repetition_tracker.add_position(position)
             if _display_repetition_outcome(outcome, output_fn):
+                reason, status, winner = _repetition_log_result(outcome)
+                finish_game(reason, status, winner, clock)
                 return record
-    except EOFError, KeyboardInterrupt:
+    except (EOFError, KeyboardInterrupt) as error:
         output_fn("入力を終了しました。")
+        reason = "eof" if isinstance(error, EOFError) else "keyboard_interrupt"
+        finish_game(reason, "interrupted", None, clock)
         return record
+    except Exception as error:
+        if event_sink is not None and not log_failed and not game_finished:
+            try:
+                finish_game(
+                    "exception", "fault", None, clock, error_type=type(error).__name__
+                )
+            except Exception as log_error:
+                error.add_note("終局ログも保存できませんでした: " + str(log_error))
+        raise
 
 
 def _snapshot_move_selection_policies(

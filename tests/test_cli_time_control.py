@@ -110,7 +110,7 @@ class CliTimeControlTests(unittest.TestCase):
                         ),
                         patch.object(
                             game_search,
-                            "search_move",
+                            "search_move_detailed",
                             side_effect=controlled_search,
                         ) as search_move,
                         patch.object(
@@ -231,7 +231,7 @@ class CliTimeControlTests(unittest.TestCase):
         with (
             patch.object(cli, "calculate_search_budget", side_effect=calculate),
             patch.object(cli, "SearchControl", side_effect=create_control),
-            patch.object(game_search, "search_move", side_effect=search),
+            patch.object(game_search, "search_move_detailed", side_effect=search),
             patch.object(CliClock, "after_turn", new=after_turn),
             patch.object(CliClock, "is_expired", new=is_expired),
             patch.object(cli, "_apply_selected_move", side_effect=apply),
@@ -339,7 +339,7 @@ class CliTimeControlTests(unittest.TestCase):
                     patch.object(cli, "SearchControl", side_effect=create_control),
                     patch.object(
                         game_search,
-                        "search_move",
+                        "search_move_detailed",
                         return_value=SearchResult(SearchCompletion.COMPLETE, None),
                     ) as search_move,
                 ):
@@ -481,7 +481,7 @@ class CliTimeControlTests(unittest.TestCase):
                 times = iter((start_ns, start_ns + elapsed_ns))
                 with patch.object(
                     game_search,
-                    "search_move",
+                    "search_move_detailed",
                     return_value=SearchResult(completion, move),
                 ) as search_move:
                     updated_clock, should_continue = cli._run_computer_turn(
@@ -547,7 +547,7 @@ class CliTimeControlTests(unittest.TestCase):
                     with (
                         patch.object(
                             game_search,
-                            "search_move",
+                            "search_move_detailed",
                             return_value=SearchResult(completion, move),
                         ),
                         patch.object(cli, "render_position", return_value="board"),
@@ -591,7 +591,7 @@ class CliTimeControlTests(unittest.TestCase):
         with (
             patch.object(
                 game_search,
-                "search_move",
+                "search_move_detailed",
                 return_value=SearchResult(
                     SearchCompletion.COMPLETE,
                     BoardMove(Square(7, 7), Square(7, 6), False),
@@ -617,7 +617,7 @@ class CliTimeControlTests(unittest.TestCase):
         with (
             patch.object(
                 game_search,
-                "search_move",
+                "search_move_detailed",
                 return_value=SearchResult(
                     SearchCompletion.COMPLETE,
                     BoardMove(Square(7, 7), Square(7, 6), False),
@@ -696,7 +696,7 @@ class CliTimeControlTests(unittest.TestCase):
                 now_values = iter((5_000_000, 5_000_000 + elapsed_ns))
                 with patch.object(
                     game_search,
-                    "search_move",
+                    "search_move_detailed",
                     return_value=SearchResult(completion, result_move),
                 ):
                     updated_clock, should_continue = cli._run_computer_turn(
@@ -791,7 +791,7 @@ class CliTimeControlTests(unittest.TestCase):
             ) as loader,
             patch.object(CliClock, "start", wraps=CliClock.start) as start_clock,
             patch.object(
-                game_search, "search_move", side_effect=KeyboardInterrupt
+                game_search, "search_move_detailed", side_effect=KeyboardInterrupt
             ) as search,
         ):
             record = cli.run_game(
@@ -1017,7 +1017,7 @@ class CliTimeControlTests(unittest.TestCase):
                 ),
                 patch.object(
                     game_search,
-                    "search_move",
+                    "search_move_detailed",
                     return_value=SearchResult(SearchCompletion.COMPLETE, gote_move),
                 ) as search,
             ):
@@ -1094,7 +1094,9 @@ class CliTimeControlTests(unittest.TestCase):
                     cli, "calculate_search_budget", side_effect=calculate_budget
                 ),
                 patch.object(
-                    game_search, "search_move", side_effect=search_with_fixed_elapsed
+                    game_search,
+                    "search_move_detailed",
+                    side_effect=search_with_fixed_elapsed,
                 ),
             ):
                 record = cli.run_game(
@@ -1137,7 +1139,7 @@ class CliTimeControlTests(unittest.TestCase):
             patch.object(cli, "render_position", return_value="board"),
             patch.object(
                 game_search,
-                "search_move",
+                "search_move_detailed",
                 return_value=SearchResult(SearchCompletion.COMPLETE, move),
             ) as search,
         ):
@@ -1170,7 +1172,9 @@ class CliTimeControlTests(unittest.TestCase):
             with self.subTest(error=type(error).__name__):
                 record = GameRecord(create_initial_position())
                 times = iter((100,))
-                with patch.object(game_search, "search_move", side_effect=error):
+                with patch.object(
+                    game_search, "search_move_detailed", side_effect=error
+                ):
                     with self.assertRaises(type(error)) as raised:
                         cli._run_computer_turn(
                             record,
@@ -1206,7 +1210,7 @@ class CliTimeControlTests(unittest.TestCase):
         with (
             patch.object(
                 game_search,
-                "search_move",
+                "search_move_detailed",
                 return_value=SearchResult(SearchCompletion.COMPLETE, None),
             ),
             patch.object(CliClock, "after_turn", side_effect=update_error),
@@ -1230,7 +1234,7 @@ class CliTimeControlTests(unittest.TestCase):
         with (
             patch.object(
                 game_search,
-                "search_move",
+                "search_move_detailed",
                 return_value=SearchResult(SearchCompletion.COMPLETE, None),
             ),
             patch.object(CliClock, "is_expired", side_effect=expiry_error),
@@ -1253,7 +1257,7 @@ class CliTimeControlTests(unittest.TestCase):
         regressing_times = iter((100, 99))
         with patch.object(
             game_search,
-            "search_move",
+            "search_move_detailed",
             return_value=SearchResult(
                 SearchCompletion.COMPLETE,
                 BoardMove(Square(7, 7), Square(7, 6), False),
@@ -1294,7 +1298,7 @@ class CliTimeControlTests(unittest.TestCase):
             patch.object(cli, "create_initial_position", return_value=mate_position),
             patch.object(
                 game_search,
-                "search_move",
+                "search_move_detailed",
                 return_value=SearchResult(SearchCompletion.COMPLETE, mating_move),
             ) as mate_search,
         ):
@@ -1366,7 +1370,9 @@ class CliTimeControlTests(unittest.TestCase):
             patch.object(
                 cli, "_apply_selected_move", side_effect=apply_computer_with_elapsed
             ),
-            patch.object(game_search, "search_move", side_effect=search_with_elapsed),
+            patch.object(
+                game_search, "search_move_detailed", side_effect=search_with_elapsed
+            ),
             patch.object(CliClock, "after_turn", new=after_turn),
         ):
             record = cli.run_game(
@@ -1445,7 +1451,7 @@ class CliTimeControlTests(unittest.TestCase):
         with (
             patch.object(cli, "calculate_search_budget", side_effect=calculate),
             patch.object(
-                game_search, "search_move", side_effect=controlled_search
+                game_search, "search_move_detailed", side_effect=controlled_search
             ) as search,
             patch.object(CliClock, "after_turn", new=after_turn),
         ):
@@ -1509,7 +1515,7 @@ class CliTimeControlTests(unittest.TestCase):
                     cli, "load_time_management_config", return_value=config
                 ) as load_config,
                 patch.object(cli, "calculate_search_budget", side_effect=calculate),
-                patch.object(game_search, "search_move", side_effect=search),
+                patch.object(game_search, "search_move_detailed", side_effect=search),
             ):
                 record = cli.run_game(
                     input_fn=lambda: self.fail("自動対局で入力を読まない"),
@@ -1554,7 +1560,7 @@ class CliTimeControlTests(unittest.TestCase):
             patch.object(cli, "calculate_search_budget", side_effect=calculate_loaded),
             patch.object(
                 game_search,
-                "search_move",
+                "search_move_detailed",
                 return_value=SearchResult(SearchCompletion.COMPLETE, selected_moves[1]),
             ),
         ):

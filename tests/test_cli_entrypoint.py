@@ -86,7 +86,7 @@ class CliEntrypointTests(unittest.TestCase):
                     ) as run_game,
                     patch("builtins.print", side_effect=display),
                 ):
-                    result = main()
+                    result = main([])
 
                 self.assertEqual(result, 0)
                 if mode == GameMode.HUMAN_VS_HUMAN:
@@ -191,7 +191,7 @@ class CliEntrypointTests(unittest.TestCase):
                     patch("builtins.print", side_effect=outputs.append),
                 ):
                     try:
-                        result = entrypoint.main()
+                        result = entrypoint.main([])
                     except ValueError as error:
                         self.fail(f"V1の開始前表示名を取得できません: {error}")
 
@@ -239,7 +239,7 @@ class CliEntrypointTests(unittest.TestCase):
             patch.object(entrypoint, "run_game") as run_game,
             patch("builtins.print", side_effect=outputs.append),
         ):
-            self.assertEqual(entrypoint.main(), 0)
+            self.assertEqual(entrypoint.main([]), 0)
 
         choose_policy.assert_called_once_with(side=Side.GOTE)
         run_game.assert_called_once_with(
@@ -291,7 +291,7 @@ class CliEntrypointTests(unittest.TestCase):
                     patch.object(entrypoint, "run_game") as run_game,
                     patch.object(sys, "stderr", stderr),
                 ):
-                    result = entrypoint.main()
+                    result = entrypoint.main([])
 
                 self.assertEqual(result, 1)
                 self.assertIn(str(error), stderr.getvalue())
@@ -329,7 +329,7 @@ class CliEntrypointTests(unittest.TestCase):
             patch.object(sys, "stderr", stderr),
         ):
             with self.assertRaises(ValueError) as raised:
-                entrypoint.main()
+                entrypoint.main([])
 
         self.assertIs(raised.exception, search_error)
         self.assertEqual(stderr.getvalue(), "")
@@ -365,7 +365,7 @@ class CliEntrypointTests(unittest.TestCase):
                         ),
                     ),
                 ):
-                    result = entrypoint.main()
+                    result = entrypoint.main([])
 
                 self.assertEqual(result, 0)
                 self.assertEqual(stdout.getvalue(), "入力を終了しました。\n")

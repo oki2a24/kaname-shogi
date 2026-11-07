@@ -200,7 +200,7 @@ class MoveSelectionPolicyMenuTests(unittest.TestCase):
         return choose(**kwargs)
 
     def test_choose_move_selection_policy_maps_choices(self):
-        """番号1〜8を分類ごとの既存方式と価値合計V1へ対応付ける。
+        """番号1〜8の既存選択を分類ごとの方式と価値合計V1へ対応付ける。
 
         表示値と内部方針を取り違える誤りや、利用者向けの合意済み名称を欠かす
         誤りを検出する。
@@ -235,6 +235,8 @@ class MoveSelectionPolicyMenuTests(unittest.TestCase):
                         "6: 一手評価：駒得＋狙われ駒の枚数（10M+U枚数）、"
                         "7: 一手評価：駒得＋U枚数＋支えあり駒への低価値駒の利き（10M+U枚数+V）、"
                         "8: 一手評価：駒得＋狙われ駒の価値合計＋支えあり駒への低価値駒の利き（10M+U価値合計+V）、"
+                        "9: 探索手数：αβ四手＋静止探索最大2手（q2）、"
+                        "10: 探索手数：αβ四手＋静止探索最大4手（q4）、"
                         "空入力: ランダム）:"
                     ],
                 )
@@ -318,14 +320,14 @@ class MoveSelectionPolicyMenuTests(unittest.TestCase):
         """
         outputs = []
         policy = self._choose_policy(
-            input_fn=ScriptedInput(["9", "2"]), output_fn=outputs.append
+            input_fn=ScriptedInput(["11", "2"]), output_fn=outputs.append
         )
 
         self.assertEqual(policy, MoveSelectionPolicy.MATERIAL)
         self.assertEqual(
             sum("一手選択方針を選んでください" in line for line in outputs), 2
         )
-        self.assertIn("エラー：一手選択方針を1〜8で選んでください。", outputs)
+        self.assertIn("エラー：表示された番号のいずれかで選んでください。", outputs)
 
     def test_v0_stays_outside_normal_cli_choices(self):
         """V0を通常CLIへ公開せず、選択肢外の番号を拒否する。
@@ -334,10 +336,10 @@ class MoveSelectionPolicyMenuTests(unittest.TestCase):
         """
         outputs = []
         policy = self._choose_policy(
-            input_fn=ScriptedInput(["9", "1"]), output_fn=outputs.append
+            input_fn=ScriptedInput(["11", "1"]), output_fn=outputs.append
         )
         self.assertIs(policy, MoveSelectionPolicy.RANDOM)
-        self.assertIn("エラー：一手選択方針を1〜8で選んでください。", outputs)
+        self.assertIn("エラー：表示された番号のいずれかで選んでください。", outputs)
         self.assertNotIn("10M+U+0V", "".join(outputs))
 
 
@@ -374,7 +376,7 @@ class GameplayTests(unittest.TestCase):
         rng = random.Random(20261005)
         with patch.object(
             game_search,
-            "search_move",
+            "search_move_detailed",
             return_value=SearchResult(SearchCompletion.COMPLETE, selected_move),
         ) as search_move:
             cli.run_game(
@@ -406,7 +408,7 @@ class GameplayTests(unittest.TestCase):
                 selected_move = BoardMove(Square(3, 3), Square(3, 4), False)
                 with patch.object(
                     game_search,
-                    "search_move",
+                    "search_move_detailed",
                     return_value=SearchResult(SearchCompletion.COMPLETE, selected_move),
                 ) as search_move:
                     cli.run_game(
@@ -497,7 +499,7 @@ class GameplayTests(unittest.TestCase):
                     )
 
                 with patch.object(
-                    game_search, "search_move", side_effect=search_with_policy
+                    game_search, "search_move_detailed", side_effect=search_with_policy
                 ) as search_move:
                     record = cli.run_game(
                         mode=cli.GameMode.COMPUTER_VS_COMPUTER,
@@ -545,7 +547,7 @@ class GameplayTests(unittest.TestCase):
                         "load_time_management_config",
                         side_effect=AssertionError("不正割当より先に設定を読んだ"),
                     ) as load_config,
-                    patch.object(game_search, "search_move") as search_move,
+                    patch.object(game_search, "search_move_detailed") as search_move,
                 ):
                     with self.assertRaises(ValueError):
                         cli.run_game(
@@ -570,7 +572,7 @@ class GameplayTests(unittest.TestCase):
             with self.subTest(policy=policy):
                 position = parse_sfen("8k/9/9/9/9/9/9/9/K8 b - 1").position
                 search_calls = []
-                real_search_move = game_search.search_move
+                real_search_move = game_search.search_move_detailed
 
                 def controlled_search(
                     search_position,
@@ -592,7 +594,9 @@ class GameplayTests(unittest.TestCase):
                 with (
                     patch.object(cli, "create_initial_position", return_value=position),
                     patch.object(
-                        game_search, "search_move", side_effect=controlled_search
+                        game_search,
+                        "search_move_detailed",
+                        side_effect=controlled_search,
                     ) as search_move,
                 ):
                     record = cli.run_game(
@@ -624,7 +628,7 @@ class GameplayTests(unittest.TestCase):
             with self.subTest(policy=policy):
                 position = parse_sfen("8k/9/9/9/9/9/9/9/K8 b - 1").position
                 search_calls = []
-                real_search_move = game_search.search_move
+                real_search_move = game_search.search_move_detailed
 
                 def controlled_search(
                     search_position,
@@ -651,7 +655,9 @@ class GameplayTests(unittest.TestCase):
                         wraps=search_mode.search_controlled,
                     ) as depth_search,
                     patch.object(
-                        game_search, "search_move", side_effect=controlled_search
+                        game_search,
+                        "search_move_detailed",
+                        side_effect=controlled_search,
                     ) as search_move,
                 ):
                     record = cli.run_game(
@@ -836,7 +842,7 @@ class GameplayTests(unittest.TestCase):
         outputs = []
         with patch.object(
             game_search,
-            "search_move",
+            "search_move_detailed",
             return_value=SearchResult(SearchCompletion.COMPLETE, None),
         ):
             record = cli.run_game(
@@ -981,7 +987,7 @@ class GameplayTests(unittest.TestCase):
 
         with patch.object(
             game_search,
-            "search_move",
+            "search_move_detailed",
             return_value=SearchResult(SearchCompletion.COMPLETE, None),
         ):
             record = cli.run_game(
@@ -1017,7 +1023,7 @@ class GameplayTests(unittest.TestCase):
             ),
             patch.object(
                 game_search,
-                "search_move",
+                "search_move_detailed",
                 return_value=SearchResult(
                     SearchCompletion.COMPLETE,
                     DropMove(BasicPieceType.PAWN, Square(5, 5)),
@@ -1288,7 +1294,7 @@ class GameplayTests(unittest.TestCase):
                 ),
                 patch.object(
                     game_search,
-                    "search_move",
+                    "search_move_detailed",
                     return_value=SearchResult(
                         SearchCompletion.COMPLETE,
                         BoardMove(Square(5, 1), Square(6, 1), False),
@@ -1601,7 +1607,7 @@ class GameplayTests(unittest.TestCase):
             ),
             patch.object(
                 game_search,
-                "search_move",
+                "search_move_detailed",
                 return_value=SearchResult(SearchCompletion.COMPLETE, None),
             ),
         ):
@@ -1838,7 +1844,7 @@ class GameplayTests(unittest.TestCase):
                 create=True,
             ),
             patch.object(
-                game_search, "search_move", side_effect=search_results
+                game_search, "search_move_detailed", side_effect=search_results
             ) as search_move,
             patch.object(RepetitionTracker, "add_position", new=record_addition),
         ):
@@ -1881,7 +1887,7 @@ class GameplayTests(unittest.TestCase):
                 create=True,
             ),
             patch.object(
-                game_search, "search_move", side_effect=search_results
+                game_search, "search_move_detailed", side_effect=search_results
             ) as search_move,
         ):
             record = cli.run_game(
