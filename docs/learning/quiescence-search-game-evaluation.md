@@ -58,7 +58,14 @@ Python 3.15.2、Ruff 0.16.10と固定依存版一致、hooksPath `.githooks`、�
 - **テストとRed**：q2/q4の方針値を参照する上限保持テストを先に書き、未実装の方針がないためにAssertionErrorで失敗した。テストの構文ミスが最初にあったが、修正後に機能Redを取り直した。
 - **実装とGreen**：詳細`GameSearchResult`、`search_move_detailed`、q2/q4 policy・末端操作生成を追加。初回未完了で合法予備手を返し深さをNoneにすること、途中未完了で最後の完了手・深さを保つこと、対局応答を中断にすることを個別確認した。捕獲局面で実際のq2を一回動かし、合法手を返した。`test_game_search` 19件が6.038秒で成功。全体baselineは変更前1,152件/95モジュール、18.838秒。
 - **検出力**：隔離コピーでq2/q4上限を入れ替える、静止探索上限を旧応答COMPLETEへ変える、予備手へ深さ1を偽装する変異を入れ、各狙いのテストでassertion failureを確認した。これは対象契約と3変異の検出を示すもので、あらゆる局面・OS・時計挙動の証明ではない。既存探索テストは後続Task 4で全体実行する。
-- **Refactor・独立レビュー**：小さい境界追加のためRefactor不要と判断。Task別レビューは行っていない。最終独立ブランチレビューは全Task後に行う。Ruff format/check、差分検査は成功。Task 1はコミット前の作業中記録。
+- **Refactor・独立レビュー**：小さい境界追加のためRefactor不要と判断。Task別レビューは行っていない。最終独立ブランチレビューは全Task後に行う。Ruff format/check、差分検査は成功。Task 1は`6b0b551d`としてコミットした。全体テストはTask 1後まだ実行していない。
+
+## Task 2：JSON Lines保存と来歴（2026-11-07）
+
+- **契約**：新規ファイル専用・UTF-8・一イベント一行・毎行flush。書込失敗は元cause付き`GameLogError`。来歴取得ではPython版、Git HEAD、追跡差分有無、追跡diffのSHA-256、失敗理由を返しdiff本文と未追跡一覧は保存しない。
+- **Red/Green**：未実装入口をテストから呼び、NotImplementedErrorをテストのAssertionErrorへ変換して意図した機能欠落を確認。実装後は`test_game_log.py` 6件が成功。
+- **検出力**：TemporaryDirectoryで既存バイト列の保持、Unicode・順序・flush、write/flush/closeの故障causeを検査。Git HEAD/status/diffの偽プロセス、Git不在・timeoutも確認。隔離コピーの`x`を`w`へ変える変異と保存例外を無視する変異は意図したassertion failure。現環境の来歴取得も実行し、Git HEAD `6b0b551d`、Python 3.15.2、エラーなしを確認。
+- **制約・判断**：異常時の詳細エラー文字列はGitコマンドstderrを含まず、例外型または終了コードのみ。Subprocess timeoutは2秒/コマンド。Refactor不要。独立レビューはTask別に行わずTask 4後に全体レビュー。Ruff・差分検査成功。Task 2はコミット前。
 
 ## 次への問い
 

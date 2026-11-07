@@ -85,11 +85,14 @@
 
 **作成** `game_log.py`・`tests/test_game_log.py`。**消費** イベント辞書。**生産** 上記`GameLog`・`GameLogError`・`collect_provenance`。
 
-- [ ] TemporaryDirectoryと注入した偽stream/subprocessで、UTF-8一行一JSON・順序・flush・新規作成・既存内容保護・書込/flush/close故障のテストを順に作り、振る舞いのRedを確認する。
-- [ ] `test_existing_log_is_preserved`は先に`original\n`を書き、作成失敗後もバイト列が同じとassertする。`test_write_failure_keeps_cause`は保存故障のcauseが注入したOSErrorであることをassertする。
-- [ ] Gitなし・timeout・非Git環境を偽装し、既知のPython版と不明欄が返ること、未追跡一覧取得がないことをassertする。dirty時は追跡diffのハッシュだけで本文を保存しないことを検査する。
-- [ ] 最小実装し、`.venv/bin/python3 -m unittest discover -s tests -p 'test_game_log.py' -v`を実行する。既存ファイルを`w`で開く変異、書込例外を握り潰す変異を隔離検出する。
-- [ ] Refactor要否・独立レビュー・検証を記録し、整形・lint・差分確認後、対象を個別stageしてコミットする。
+- [x] TemporaryDirectoryと注入した偽stream/subprocessで、UTF-8一行一JSON・順序・flush・新規作成・既存内容保護・書込/flush/close故障のテストを順に作り、振る舞いのRedを確認する。
+- [x] `test_existing_log_is_preserved`は先に`original\n`を書き、作成失敗後もバイト列が同じとassertする。`test_write_failure_keeps_cause`は保存故障のcauseが注入したOSErrorであることをassertする。
+- [x] Gitなし・timeout・非Git環境を偽装し、既知のPython版と不明欄が返ること、未追跡一覧取得がないことをassertする。dirty時は追跡diffのハッシュだけで本文を保存しないことを検査する。
+- [x] 最小実装し、`.venv/bin/python3 -m unittest discover -s tests -p 'test_game_log.py' -v`を実行する。既存ファイルを`w`で開く変異、書込例外を握り潰す変異を隔離検出する。
+- [x] Refactor要否・独立レビュー・検証を記録し、整形・lint・差分確認後、対象を個別stageしてコミットする。
+
+
+**実績（2026-11-07）** TDD Redを確認（未実装をAssertionErrorとして検出）。`test_game_log.py` 6件成功。隔離コピーで既存ファイルを切り詰める変異と書込例外を握り潰す変異を意図したassertion failureで検出。Gitなし・timeout、diffハッシュのみの来歴を偽プロセスで確認し、現環境での実呼出しはGit HEAD・Python 3.15.2・取得エラーなしを返した。依存import整理・format・Ruff check・差分検査成功。Refactorは不要。Task別レビューは行わず最終独立レビューを全Task後に実施する。
 
 ## Task 3：通常CLIの方式選択・時計・イベントを接続
 

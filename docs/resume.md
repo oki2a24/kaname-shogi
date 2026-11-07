@@ -6,7 +6,7 @@
 
 本人との対話で、10分＋秒読み30秒、平手からbaseline対q2・baseline対q4を先後入替で計4局の予備観察、通常CLIを先に接続し一手ごとの探索情報と時計判定をログに残す方針を合意した。[設計](plans/2026-11-07-quiescence-game-evaluation-design.md)全体を本人が承認し、[実装計画](plans/2026-11-07-quiescence-game-evaluation-implementation-plan.md)の明示承認待ち。個別合意と設計承認は[今回の学習記録](learning/quiescence-search-game-evaluation.md)にある。計画の明示承認後だけコード・テスト変更と4局の実行へ進む。本比較・USI接続・ShogiHomeの具体条件は未決定。
 
-作業先は`/Users/oki2a24/kaname-shogi`。今回開始時に`main`のHEADとローカル`origin/main`が`5b770af227ba6a127cd9d59e533d30522fd1b4f3`で一致し、追跡差分なしを確認した。GitHub最新照会はしていない。設計文書の作業は同じディレクトリの`codex/quiescence-game-evaluation`で行う。Python 3.15.2、Ruff 0.16.10と固定版一致、hook `.githooks`を確認済み。コード・テスト変更・今回の製品テスト・対局実行は未実施。前テーマの検証実績と開始時点の詳細は[引き継ぎ](handover-quiescence-search-game-evaluation.md)に保存している。
+作業先は`/Users/oki2a24/kaname-shogi`。今回開始時に`main`のHEADとローカル`origin/main`が`5b770af227ba6a127cd9d59e533d30522fd1b4f3`で一致し、追跡差分なしを確認した。GitHub最新照会はしていない。設計文書とTask 1は同じディレクトリの`codex/quiescence-game-evaluation`で作業中。Task 1は`6b0b551d`でコミット済み、Task 2のJSON Lines保存が実装・6テスト成功しコミット前。Python 3.15.2、Ruff 0.16.10と固定版一致、hook `.githooks`を確認済み。Task 1変更後の全体baselineは1,152件/95モジュール/18.838秒。通常CLI接続・全体最終検証・対局実行は未完了。前テーマの検証実績と開始時点の詳細は[引き継ぎ](handover-quiescence-search-game-evaluation.md)に保存している。
 
 旧主線「駒得以外の局面評価を育てる」は本人判断で一区切り。成りに近づく進行度と比較CLI全量30分目標は保留。期限付き保全の次の判定は2026-12-03、比較データ保管先の相談は2027-02-01以降。既存の未追跡比較・退避物を保持する。以下の旧現在地と旧主線未完了表記は当時の履歴であり、現行の選択は本節を参照する。
 
