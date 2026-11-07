@@ -1,0 +1,131 @@
+# 静止探索の通常CLI接続・分析ログ・4局予備観察の実装計画
+
+> **AIエージェントへの指示:** 実行時は`executing-plans`を使用し、独立コードレビューには別のレビュアーを使用する。本計画は未承認。本人の明示承認までコード・テスト変更、対局実行を開始しない。
+
+**目標:** 通常CLIでbaseline・q2・q4を選べるようにし、一回の探索の情報と対局時計を記録して、合意済み4局の時間面を分析する。
+
+**アーキテクチャ:** `game_search`に詳細結果の境界を追加し、旧入口は互換変換として残す。CLIが時計・着手・終局の事実をイベント化し、専用のJSON Lines保存操作へ渡す。既存の静止探索・時計・予算・千日手処理を使い、USIには新方式を公開しない。
+
+**技術スタック:** 現行READMEのPython 3.14以上、標準ライブラリ、unittest、固定Ruff 0.16.10。今回確認済み環境はPython 3.15.2。
+
+**仕様:** [承認済み設計](2026-11-07-quiescence-game-evaluation-design.md)。本人は2026-11-07、設計書全体の承認質問に「yes」と回答。本計画の具体API・手順は今回の提案で、まだ承認されていない。
+
+## グローバル制約
+
+- 作業先は`/Users/oki2a24/kaname-shogi`、ブランチは`codex/quiescence-game-evaluation`。別worktree・cloneを作らない。未追跡比較データ・保全資料は保持し、一括stageしない。
+- 既存選択肢・番号・既定値を保持する。baselineは既存AlphaBeta4。q2・q4は通常最大4手と末端追加最大2・4手。探索・評価・予算式・時計・千日手規則を改良しない。
+- 未完了の評価・手を採用せず、最終完了反復か合法予備手を使う。応答抑制を投了へ変換しない。予備手と浅い完了反復を区別する。
+- 計時は予算計算前から探索結果返却まで。局面のログ専用準備は計時前、書込・表示は計時後。合法候補返却時の経過が開始残り＋秒読み以上なら時間切れで非着手。
+- ログは任意、CVC限定、新規作成専用、UTF-8 JSON Lines、一手ごとにflush。既存ファイルを上書きせず、書込故障では明示して停止。途中再開・OS障害に対する保存保証は追加しない。
+- 4局は平手・各側10分＋秒読み30秒・逐次実行。時間切れは置き換えず残りを続行。故障時は後続を止めて原因確認。本比較・USI接続・ShogiHome条件は別途相談。
+- 日本語で説明・docstring・記録。型はデータか操作かを説明。公開操作には引数・戻り値・副作用・前提・理由を記す。テスト名は英語、日本語docstringに検出対象を記す。
+- 各振る舞いについてRed理由→最小実装→Green→Refactor要否→独立レビュー→記録。importエラーだけでRed完了としない。Critical/Importantを解消して再検証・再レビューする。
+- import変更時は`.venv/bin/ruff check --select I --fix .`、続いて`.venv/bin/ruff format .`、`.venv/bin/ruff check .`、差分確認と関連テスト。通常全体は`.venv/bin/python3 scripts/run_tests_parallel.py`。hookを回避しない。
+- main統合・pushはそれぞれ別の本人承認が必要。今回の計画承認を統合承認に読み替えない。
+
+## レビューフォーカス
+
+1. 後手・初回上限未完了でも予備手を深さ1完了と偽らず、前回完了手へ戻す（Task 1・3）。
+2. 残り0・期限同値・手なし・抑制が重なる場合に時間切れ／投了／中断を混同しない（Task 3）。
+3. 着手後や終局保存中の書込故障で、実際に指した手や元の例外がログから消えない（Task 2・3）。
+4. 既存CLIの旧方式・既定起動・USIの手選択と公開一覧を変えず、追加の観測で再探索しない（Task 1・3・4）。
+5. 部分行・終了行なし・未完了の探索開始を完局や勝者へ補完せず、Git取得不能を製品故障にしない（Task 2・4）。
+
+## ファイル構成と境界
+
+| 対象 | 責任 |
+| --- | --- |
+| `kaname_shogi/movegen.py` | policy列挙へq2/q4だけ追加。旧一手探索アルゴリズムは変更しない |
+| `kaname_shogi/game_search.py` | 詳細探索と旧結果への変換、方式に応じた操作セット選択 |
+| 新規`kaname_shogi/game_log.py` | JSON Lines書込・来歴取得。対局規則や探索を担当しない |
+| `kaname_shogi/cli.py` | 選択肢・詳細結果・時計・実着手・終局からイベントを生成 |
+| `kaname_shogi/__main__.py` | 任意の`--game-log`、CVC検査、保存先の所有・終了処理 |
+| 新規`tests/test_game_log.py`・`tests/test_cli_game_log.py` | 保存契約・対局イベント・故障の検査 |
+| 既存`test_game_search`・`test_cli`・`test_cli_time_control`・`test_cli_entrypoint` | 接続変更の固有検証・回帰。探索の偽装箇所を新境界へ追従 |
+| README・今回の設計/学習記録・再開案内・索引 | 利用方法、承認、実績、未検証を更新 |
+
+詳細結果を表す不変データ`GameSearchResult`は、`response: movegen.SearchResult`、`search_completion: ControlledCompletion | None`、`completed_depth: int | None`、`used_fallback: bool | None`を持つ。`response`は旧応答、後三欄は詳細。通常四手・q2・q4・全幅は詳細を持ち、旧一手方式は取得できない深さ・予備手情報をNoneにする。手なし・抑制の`used_fallback`はFalseとし、抑制時に完了手を応答へ復活させない。
+
+`game_search.search_move_detailed(position: Position, policy: MoveSelectionPolicy, rng: Random, control: SearchControl) -> GameSearchResult`を追加する。既存`search_move`は一度だけこれを呼び`.response`を返す。`FOUR_PLY_ALPHA_BETA_Q2/Q4`をpolicyへ追加し、制御付きのこの入口からだけ静止探索を使う。旧無制御`choose_move`は新policyを受け付けない。CLIメニューは9=q2、10=q4、5=baselineを維持する。静止探索上限は旧応答ではINTERRUPTED、詳細ではQUIESCENCE_LIMITを保持する。
+
+`game_log.GameLog(path: Path)`は新規ファイルを所有する保存操作。`write(event: dict[str, object]) -> None`、`close() -> None`とコンテキスト管理を提供する。入出力故障は`GameLogError`へ原因付きで包む。`collect_provenance() -> dict[str, object]`はPython版、Git HEAD、追跡差分有無と差分のSHA-256を取得する。shellを介さないsubprocess、各2秒のtimeout、失敗時は該当欄Noneと理由を返す。未追跡物を列挙せず、差分本文や秘密情報をログに出さない。呼出しは対局開始前の一回だけ。
+
+`cli.run_game`の末尾に任意の`event_sink: Callable[[dict[str, object]], None] | None = None`と`log_metadata: Mapping[str, object] | None = None`を追加する。既定の戻り値`GameRecord`と既存引数は維持する。sinkはCVC以外では開始前ValueError。通常CLIはログの有無によらず詳細探索を一回だけ呼び、ログなしならSFEN化・来歴取得・ファイル出力をしない。
+
+## ログ形式の具体化
+
+全行に`format="kaname-shogi-game-log-v1"`と`event`を付ける。イベントは`game_start`、`turn_start`、`turn_result`、`game_end`。先後は`sente/gote`、方式はpolicy.nameの文字列（既存policy.valueはauto由来の整数なので使わない）。時刻はUTCのISO形式（表示報告はAsia/Tokyo）、消費・残り・余裕は整数nsとする。
+
+- `game_start`：`started_at`、`initial_sfen`、`policies`、`clock_settings`、`time_config`、`provenance`。Fractionの設定値は分子・分母を保持し、floatへ変換しない。
+- `turn_start`：`turn_id`（1から連続）、`ply`（成功手数）、`side`、`policy`、`sfen_before`。既存`SfenPosition`・`format_sfen`で成功手数＋1をSFEN手数へ渡す。保存後に計時開始。
+- `turn_result`：同じ`turn_id/ply/side/policy`、`candidate_move`（USI表記またはnull）、`applied`、`elapsed_ns`、`remaining_before_ns/remaining_after_ns`（両側）、`target_ms/maximum_ms`、`deadline_margin_ns`、`expired`、`response_completion`、`search_completion`、`completed_depth`、`move_source`。
+- `move_source`は`completed_iteration/legal_fallback/none/unknown`。手なし・抑制はnone、四手系は最終完了記録の有無で決定、それ以外はunknown。時間切れでも返却候補の出所を保持するが`applied=false`。
+- `game_end`：`status=completed/interrupted/fault`、`reason`、`winner`、`ply`、`final_sfen`、`remaining_ns`。reasonは`resignation/checkmate/timeout/repetition/perpetual_check_loss/unresolved_double_perpetual_check/suppressed/eof/keyboard_interrupt/exception`。双方連続王手未裁定はstatus=interrupted、winner=null。例外は型名だけを記録し、元の例外を再送出する。
+
+一手の時計判定・実着手を確定してから結果イベントを保存する。局面適用中の故障なら開始行が未完了のまま残り、正常な着手結果を捏造しない。成功手の結果保存後、千日手や投了等を判定した既存箇所から終了行を一度だけ保存する。ログ書込失敗後は同じsinkへの追加書込を試さず、元の原因を標準エラーへ出して終了する。他の探索例外の終了記録に失敗しても元の探索例外を優先する。closeも既存の故障を上書きせず、既存故障がなかった場合だけclose故障を主原因にする。
+
+## Task 1：詳細探索境界とq2/q4の接続
+
+**変更** `movegen.py`・`game_search.py`。**テスト** `tests/test_game_search.py`。
+
+**消費** 既存`search_controlled`・`make_controlled_operations`・`make_quiescence_operations`。**生産** 上記`GameSearchResult`・`search_move_detailed`・新policy。
+
+- [x] 準備として環境版・hook・Git差分を再確認し、`.venv/bin/python3 scripts/run_tests_parallel.py`で今回の製品変更前baselineを記録する。過去の件数を流用しない。
+- [x] 通常完了・深さ2完了後の通常停止／静止探索上限・初回上限・手なし・抑制を先後両側で表にし、小さい既存結果データを使ったテストを一つずつ作る。読み込みを通す最小の宣言後、情報欠落や誤変換によるassertion failureを確認する。
+- [x] `test_q_limit_retains_last_completed_move`では予備手A・完了手Bを別にし、`response.move == B`、`completed_depth == 2`、`used_fallback is False`、`search_completion is QUIESCENCE_LIMIT`をassertする。初回上限はA・深さNone・予備手True、抑制は応答手Noneを期待する。
+- [x] 操作生成spyでq2=2・q4=4、最大通常深さ4、pruning=True、同じcontrol・開始側をassertする。旧方式では既存操作と旧応答が同じで、一回だけ探索することを検査する。
+- [x] 最小実装後、`.venv/bin/python3 -m unittest discover -s tests -p 'test_game_search.py' -v`と関連する既存探索テストを実行する。捕獲小局面で実部品の詳細結果も確認し、mock接続だけで終えない。
+- [x] 代表変異「2と4を反転」「上限をCOMPLETEへ変換」「初回上限を深さ1完了へ偽装」を隔離コピーで入れ、意図したassertion failureと復元後成功を確認する。
+- [x] Refactor要否を記録し、独立レビューのCritical/Important/Minorと対応を学習記録へ残す。整形・lint・差分・関連テスト後、対象ファイルだけstageしてコミットする。
+
+
+**実績（2026-11-07）** baselineは1,152 tests/95 modules・18.838秒で成功。Redは新policyが未定義である意図したAssertionError（読み込みエラーではない）。Task後の`test_game_search`は19/19成功。q2/q4の差別化・互換入口・上限詳細を実部品でも確認した。捕獲SFENでq2の合法手返却を実行。隔離コピーの上限入替・未完了をCOMPLETEへ変換・初回未完了深さの偽装の3変異は全て意図したassertion failure。Refactorは不要。ruff check・format・`git diff --check`成功。コードは`movegen.py`と`game_search.py`、テストは`test_game_search.py`。Task 1用コミットに含める文書は設計/計画承認・対話記録・現在地。
+
+## Task 2：JSON Lines保存と来歴
+
+**作成** `game_log.py`・`tests/test_game_log.py`。**消費** イベント辞書。**生産** 上記`GameLog`・`GameLogError`・`collect_provenance`。
+
+- [ ] TemporaryDirectoryと注入した偽stream/subprocessで、UTF-8一行一JSON・順序・flush・新規作成・既存内容保護・書込/flush/close故障のテストを順に作り、振る舞いのRedを確認する。
+- [ ] `test_existing_log_is_preserved`は先に`original\n`を書き、作成失敗後もバイト列が同じとassertする。`test_write_failure_keeps_cause`は保存故障のcauseが注入したOSErrorであることをassertする。
+- [ ] Gitなし・timeout・非Git環境を偽装し、既知のPython版と不明欄が返ること、未追跡一覧取得がないことをassertする。dirty時は追跡diffのハッシュだけで本文を保存しないことを検査する。
+- [ ] 最小実装し、`.venv/bin/python3 -m unittest discover -s tests -p 'test_game_log.py' -v`を実行する。既存ファイルを`w`で開く変異、書込例外を握り潰す変異を隔離検出する。
+- [ ] Refactor要否・独立レビュー・検証を記録し、整形・lint・差分確認後、対象を個別stageしてコミットする。
+
+## Task 3：通常CLIの方式選択・時計・イベントを接続
+
+**変更** `cli.py`・`__main__.py`、既存CLIテスト。**作成** `tests/test_cli_game_log.py`。**消費** Task 1の詳細結果・Task 2の保存操作。**生産** メニュー9/10、任意`--game-log`、一局のイベント列。
+
+- [ ] `__main__.main(argv: list[str] | None = None) -> int`でargparseを導入する。プロセス入口でargvを渡し、既存の直接呼出しテストは`main([])`へ明示する。CVC以外のログ指定・ファイル作成失敗は開始前に終了1、引数不正は2。ログなしの通常起動を保持する。
+- [ ] 先に9/10の方式選択・開始表示と旧番号・空入力保持のテストを作ってRedを確認し、最小接続する。USI一覧へ追加しないことを確認する。
+- [ ] 一手ごとの偽時計を使い、開始残り10ms・秒読み30msで経過39,999,999nsは非期限切れ、40,000,000nsと40,000,001nsは期限切れ、余裕は順に1/0/-1nsとassertする。先後を反転し、非手番の時計不変、期限切れの非着手を検査する。残り0の秒読み境界も検査する。
+- [ ] 完了・通常停止・上限・予備手・合法手なし・抑制のイベント値をTask 1の期待値表から独立にassertし、探索呼出し1回を確認する。既存CLIテストのpatch先を詳細入口へ追従させ、従来の禁止操作spyを削らない。
+- [ ] ログ専用SFEN化・writeを偽時計で識別し、計時前のturn_start、返却後の時計読取、計時後のturn_resultの順序をassertする。表示文字列を解析してイベントを作る実装にはしない。
+- [ ] 投了／詰み・千日手・連続王手負け・未裁定・EOF/Ctrl-C・探索例外の終了イベントを既存の小局面/偽探索で確認する。winner=nullと引き分け・中断を区別する。人間対人間・人間対コンピュータのログ指定を拒否する。
+- [ ] 開始書込失敗は探索0回、結果書込失敗はそれ以上進行しない、終局書込失敗は完了と報告しないことを検査する。探索故障＋終了保存故障でも元の探索例外を保持する。close故障も終了1として明示し、正常終了扱いにしない。
+- [ ] 関連モジュールを`.venv/bin/python3 -m unittest discover -s tests -p 'test_cli*.py' -v`で実行する。境界`>=`を`>`へ、時間切れ手を適用、上限理由の消去、結果記録のための再探索、書込失敗後の続行の代表変異を隔離検出する。
+- [ ] Refactor要否、独立レビューと対応、整形・lint・差分・関連検証を記録し、対象だけstageしてコミットする。
+
+## Task 4：全体検証と予備観察・分析
+
+**変更** README、今回の学習記録・resume・索引。**成果物** 新しい専用出力ディレクトリの4ログ・標準出力・標準エラーと照合/集計結果。既存比較runを再利用しない。
+
+- [ ] 実プロセスの短い小局面CVCで新規ログを読み戻し、開始→探索開始→一手結果→終了の接続、メニュー・argv・ファイル故障の終了コードを検証する。強制終了したコピーの部分行／終了行なしも分析時は未完了と判定する。長い実対局の代わりにこれだけで完了とはしない。
+- [ ] `.venv/bin/ruff check .`、`.venv/bin/ruff format --check .`、`git diff --check`、`.venv/bin/python3 scripts/run_tests_parallel.py`を実行し、全発見モジュールを実行した件数・時間を記録する。USI既存一覧・応答と診断入口の回帰を含める。失敗・新しい変更がなければ全体を理由なく反復しない。
+- [ ] 全体独立コードレビューへ契約・代表ケース・検出対象・既存テストによる補完・未検証範囲を渡す。Critical/Important解消と再検証・再レビュー後、READMEの使い方・制約と実装記録を更新しコミットする。
+- [ ] 4局開始前に実装HEAD・追跡差分・環境・予算設定を照合し、新規出力先を確定して報告する。実装部分はコミット済み・追跡差分なしで計測し、4局途中で版や時計条件を変えない。
+- [ ] 入力列`3→5→9→10→30`、`3→9→5→10→30`、`3→5→10→10→30`、`3→10→5→10→30`を、各行改行の標準入力として`.venv/bin/python3 -m kaname_shogi --game-log <局別の新規絶対パス>`へ渡す。順にCVC・先手方式・後手方式・持ち時間分・秒読み秒を表す。shellの`printf`で渡す場合もファイルパスを安全に引用する。各局のstdout/stderrを別ファイルへ保存し、一局ずつ終了を待つ。
+- [ ] 実行中はログから直近の手数・先後残り・停止状態を確認し、必要な進捗を報告する。実行中の勝敗から強さを判定しない。時間切れなら記録して次局、故障なら後続停止して原因確認。停止した局を成功局に置き換えたり自動再開したりしない。
+- [ ] 終了ごとにprocess終了・終了コード・終了行・初期条件を照合する。全着手を既存局面操作で合法再生し、連番・時計の整数計算・非着手候補・最終SFENと終局理由を照合する。実行時表示の勝敗・終局とログを別に照合する。欠落・不整合は故障/未完了として残す。
+- [ ] 一時的な標準ライブラリ集計処理で、各方式の候補返却数・期限内率・時間切れ・中央値/最大時間・最小余裕・完了深さ分布・停止理由・予備手・残り0開始手数を集計し、結果を学習記録へ保存する。既知の小さい人工ログで分母から手なしを除くこと、部分行/終了なしを完局にしないことを検算してから実ログへ適用する。分析専用の恒久CLIや汎用基盤は作らない。
+- [ ] 4局の勝敗・終局理由と秒読み観察の有無を記録する。実測に基づく時間制約と未確認を説明し、本比較の局数・条件・判定基準とShogiHomeへの次の進み方を相談する。棋力改善・同等性を4局から結論しない。
+- [ ] 文書のリンク・差分・記録を確認しコミットする。今回段階のmain取り込み状況を報告し、必要な別承認を得て統合先検証する。大テーマ全体はまだ完了にしない。
+
+## 検証の範囲と承認後の追跡
+
+新テストは接続・観測・期限境界・保存故障に集中し、既存静止探索アルゴリズムの全テストを複製しない。単独では将棋規則全般や協調停止のあらゆるOS遅延を保証せず、既存合法手・探索・USIテストが補完する。実測4局は実行環境・平手・指定時計の観察で、任意局面の期限保証・統計的棋力差・ShogiHomeの体験を証明しない。
+
+本書を作成後、仕様の各節とTask 1〜4、型・フィールド・消費/生産関係、5件のレビューフォーカスを自己点検する。実装APIがこの計画の契約を満たせないと判明した場合は先に変更内容と理由を提示し、範囲や契約の変更は本人承認後に進める。各Taskの実績・Refactor判断・レビュー結論は学習記録へ残し、本書のチェックを実施後だけ更新する。
+
+## 計画作成時の自己点検（実装の検証とは別）
+
+仕様の探索境界はTask 1、保存・来歴はTask 2、選択・時計・イベント・故障はTask 3、回帰・4局・照合と分析はTask 4へ対応させた。既存policy.valueが整数であるため、ログの方式識別をpolicy.nameへ修正した。後続で使うデータ・操作名と引数を前節へ定義し、5件のレビューフォーカスをTask固有の検査へ割り当てた。unittestのdiscoverコマンドは既存tests構成と照合したが、未実装モジュールを含むコマンドや対局コマンドを実行済みとは扱わない。

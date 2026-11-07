@@ -1,5 +1,6 @@
 """対局・比較で使う一手方式と四手探索方式の選択境界。"""
 
+from dataclasses import dataclass
 from random import Random
 
 from . import movegen
@@ -33,6 +34,27 @@ _ONE_PLY_POLICIES = (
 )
 _FULL_WIDTH_POLICY = movegen.MoveSelectionPolicy.FOUR_PLY_FULL_WIDTH
 _ALPHA_BETA_POLICY = movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA
+_QUIESCENCE_DEPTHS = {
+    movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2: 2,
+    movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4: 4,
+}
+
+
+@dataclass(frozen=True)
+class GameSearchResult:
+    """対局応答と、計時済みの探索完了情報を組にする不変データ。
+
+    responseは既存の移動候補と完了状態を保持する。search_completionと
+    completed_depthは四手制御探索の内部終了状態・最後の完了深さ。
+    used_fallbackは完了反復なしの合法予備手を使った場合にTrue。
+    副作用なし。positionや乱数を変更しない。
+    一手評価方式には探索深さ・予備手情報がないため、その三欄はNoneとする。
+    """
+
+    response: movegen.SearchResult
+    search_completion: ControlledCompletion | None
+    completed_depth: int | None
+    used_fallback: bool | None
 
 
 def _pruning_for(policy: movegen.MoveSelectionPolicy) -> bool:
@@ -78,30 +100,39 @@ def choose_move(
     return last.result.move
 
 
-def search_move(
+def search_move_detailed(
     position: Position,
     policy: movegen.MoveSelectionPolicy,
     rng: Random,
     control: SearchControl,
-) -> movegen.SearchResult:
-    """制御付き方式から既存のUSI向け完了・中断・抑制結果を返す。
+) -> GameSearchResult:
+    """制御付き方式から一回の探索応答と詳細を返す。
 
     引数: positionは開始局面、policyは既存三方式・制御付き一手10M+U枚数+V1・
     10M+U価値合計+V1方式・四手探索方式。
-    比較専用V0は通常の時計付き入口で受け付けない。
-    通常で使うV1は既存の制御付き一手候補経路へ登録する。
-    rngは既存方式用、controlは呼出し元が所有する一探索分の制御。
-    戻り値: 既存のmovegen.SearchResult。新方式のSTOPPEDはINTERRUPTED、
-    SUPPRESSEDは手なしのSUPPRESSED、手なし確定は手なしのCOMPLETEへ対応する。
+    q2/q4は既存最大4手反復へ末端静止探索上限2/4を接続する。
+    比較専用V0は通常の時計付き入口で受け付けない。rngは既存方式用、controlは
+    呼出し元が所有する一探索分の制御。
+    戻り値: 既存応答と、四手探索の内部終了状態・最終完了深さ・予備手使用を持つデータ。
+    一手評価方式は詳細を持たないため三欄がNone。
     副作用: 既存三方式と一手10M+U枚数+V1・10M+U価値合計+V1はmovegen.search_moveと同じ。四手探索方式は同じ
     controlで反復探索し、rngを使わない。送信・時計原点・予算生成を行わない。
-    前提・設計理由: 対局層の送信責務を既存USI側に保つため、新しい探索結果を
-    既存応答型へ変換する。抑制時に診断用の最終完了手を応答として復活させない。
+    前提・設計理由: 対局層の送信責務は呼出し元に保つ。静止探索上限は通常中断応答へ
+    変換しつつ詳細側に固有理由を保つ。抑制時は診断用の完了手を復活させない。
     """
     if policy in _CONTROLLED_ONE_PLY_POLICIES:
-        return movegen.search_move(position, policy, rng, control)
-    pruning = _pruning_for(policy)
-    operations = shogi.make_controlled_operations(position.side_to_move)
+        return GameSearchResult(
+            movegen.search_move(position, policy, rng, control), None, None, None
+        )
+    additional_depth = _QUIESCENCE_DEPTHS.get(policy)
+    if additional_depth is None:
+        pruning = _pruning_for(policy)
+        operations = shogi.make_controlled_operations(position.side_to_move)
+    else:
+        pruning = True
+        operations = shogi.make_quiescence_operations(
+            position.side_to_move, additional_depth
+        )
     result = iterative_deepening.search_controlled(
         position, 4, operations, control, pruning=pruning
     )
@@ -112,9 +143,38 @@ def search_move(
         completion = movegen.SearchCompletion.COMPLETE
     elif result.completion is ControlledCompletion.STOPPED:
         completion = movegen.SearchCompletion.INTERRUPTED
+    elif result.completion is ControlledCompletion.QUIESCENCE_LIMIT:
+        completion = movegen.SearchCompletion.INTERRUPTED
     elif result.completion is ControlledCompletion.SUPPRESSED:
         completion = movegen.SearchCompletion.SUPPRESSED
     else:
         raise ValueError("探索結果の終了状態が不正です")
     move = None if completion is movegen.SearchCompletion.SUPPRESSED else result.move
-    return movegen.SearchResult(completion, move)
+    response = movegen.SearchResult(completion, move)
+    used_fallback = (
+        result.completion
+        in (ControlledCompletion.STOPPED, ControlledCompletion.QUIESCENCE_LIMIT)
+        and result.last_completed is None
+    )
+    return GameSearchResult(
+        response,
+        result.completion,
+        None if result.last_completed is None else result.last_completed.depth,
+        used_fallback,
+    )
+
+
+def search_move(
+    position: Position,
+    policy: movegen.MoveSelectionPolicy,
+    rng: Random,
+    control: SearchControl,
+) -> movegen.SearchResult:
+    """既存呼出し元向けに制御付き探索結果を互換形式で返す。
+
+    引数・副作用は`search_move_detailed`と同じ。
+    戻り値: 既存のmovegen.SearchResult。詳細情報が必要な対局記録は詳細入口を使う。
+    静止探索上限は既存呼出し元との互換のためINTERRUPTEDへ対応する。
+    一度だけ詳細入口を呼び、探索を重複実行しない境界を保つ。
+    """
+    return search_move_detailed(position, policy, rng, control).response

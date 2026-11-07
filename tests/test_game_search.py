@@ -663,3 +663,143 @@ class GameSearchTests(unittest.TestCase):
                     self.assertEqual(response.completion, mg.SearchCompletion.COMPLETE)
                     self.assertEqual(response.move, selected)
                     self.assertEqual(snapshot(position), before)
+
+    def test_q_limit_retains_last_completed_move(self):
+        """静止探索上限では最後に完了した反復の手と深さを返す。
+
+        予備手と完了手を同一視したり、上限未完了を要求深さ完了へ変換したり、
+        上限理由を通常時間停止へ潰す誤りを検出する。
+        """
+        q2 = self.new_policy("FOUR_PLY_ALPHA_BETA_Q2")
+        position = kings_only(Side.SENTE)
+        fallback = BoardMove(Square(1, 9), Square(1, 8), False)
+        completed = BoardMove(Square(9, 1), Square(8, 1), False)
+        record = IterationResult(2, SearchResult((0, 5), completed, 9, None), 15)
+        limited = ControlledSearchResult(
+            ControlledCompletion.QUIESCENCE_LIMIT, completed, record
+        )
+        operations = object()
+        control = object()
+        with (
+            patch.object(
+                game_search.shogi,
+                "make_quiescence_operations",
+                return_value=operations,
+            ) as make_operations,
+            patch.object(
+                game_search.iterative_deepening,
+                "search_controlled",
+                return_value=limited,
+            ) as controlled_search,
+        ):
+            detailed = game_search.search_move_detailed(position, q2, object(), control)
+
+        self.assertEqual(detailed.response.move, completed)
+        self.assertEqual(detailed.response.completion, mg.SearchCompletion.INTERRUPTED)
+        self.assertEqual(
+            detailed.search_completion, ControlledCompletion.QUIESCENCE_LIMIT
+        )
+        self.assertEqual(detailed.completed_depth, 2)
+        self.assertFalse(detailed.used_fallback)
+        make_operations.assert_called_once_with(Side.SENTE, 2)
+        controlled_search.assert_called_once_with(
+            position, 4, operations, control, pruning=True
+        )
+        self.assertNotEqual(detailed.response.move, fallback)
+
+    def test_q2_first_incomplete_iteration_is_reported_as_fallback(self):
+        """初回静止探索上限では深さを付けず合法予備手の出所を示す。
+
+        準備済み予備手を深さ1の完了手として誤記する変更を検出する。
+        """
+        q2 = self.new_policy("FOUR_PLY_ALPHA_BETA_Q2")
+        fallback = BoardMove(Square(1, 9), Square(1, 8), False)
+        position = kings_only(Side.SENTE)
+        result = ControlledSearchResult(
+            ControlledCompletion.QUIESCENCE_LIMIT, fallback, None
+        )
+        with (
+            patch.object(
+                game_search.shogi, "make_quiescence_operations", return_value=object()
+            ),
+            patch.object(
+                game_search.iterative_deepening,
+                "search_controlled",
+                return_value=result,
+            ),
+        ):
+            detailed = game_search.search_move_detailed(
+                position, q2, object(), object()
+            )
+
+        self.assertEqual(detailed.response.move, fallback)
+        self.assertEqual(
+            detailed.search_completion, ControlledCompletion.QUIESCENCE_LIMIT
+        )
+        self.assertIsNone(detailed.completed_depth)
+        self.assertTrue(detailed.used_fallback)
+
+    def test_q_policies_use_distinct_leaf_limits_and_legacy_adapter_once(self):
+        """q2/q4は指定上限を使い旧入口は同じ探索結果を一度だけ変換する。
+
+        静止探索上限の取り違えや互換入口での二重探索を検出する。
+        """
+        position = kings_only(Side.GOTE)
+        move = BoardMove(Square(9, 1), Square(8, 1), False)
+        record = IterationResult(4, SearchResult((0, 1), move, 10, None), 30)
+        result = ControlledSearchResult(ControlledCompletion.COMPLETE, move, record)
+        control = object()
+        for name, depth in (
+            ("FOUR_PLY_ALPHA_BETA_Q2", 2),
+            ("FOUR_PLY_ALPHA_BETA_Q4", 4),
+        ):
+            policy = self.new_policy(name)
+            operations = object()
+            with (
+                self.subTest(policy=name),
+                patch.object(
+                    game_search.shogi,
+                    "make_quiescence_operations",
+                    return_value=operations,
+                ) as make_operations,
+                patch.object(
+                    game_search.iterative_deepening,
+                    "search_controlled",
+                    return_value=result,
+                ) as controlled_search,
+            ):
+                detailed = game_search.search_move_detailed(
+                    position, policy, object(), control
+                )
+                self.assertEqual(controlled_search.call_count, 1)
+                self.assertEqual(make_operations.call_count, 1)
+                controlled_search.reset_mock()
+                make_operations.reset_mock()
+                legacy = game_search.search_move(position, policy, object(), control)
+
+            self.assertEqual(detailed.completed_depth, 4)
+            self.assertFalse(detailed.used_fallback)
+            self.assertEqual(legacy, detailed.response)
+            self.assertEqual(make_operations.call_count, 1)
+            self.assertEqual(controlled_search.call_count, 1)
+            self.assertEqual(make_operations.call_args_list[0].args, (Side.GOTE, depth))
+
+    def test_q2_real_capture_position_returns_a_legal_move(self):
+        """実際の静止探索を含むq2を捕獲局面で一度実行する。
+
+        モックの接続だけ正しく、将棋用操作セットへ渡らない変更を検出する。
+        深さや終了理由は局面の探索量に依存するため、合法応答だけを契約として確認する。
+        """
+        position = parse_sfen("8k/9/4g4/4p4/4RS3/9/9/9/K8 b - 1").position
+        policy = self.new_policy("FOUR_PLY_ALPHA_BETA_Q2")
+
+        detailed = game_search.search_move_detailed(
+            position,
+            policy,
+            random.Random(0),
+            SearchControl(None, 0, now_ns=lambda: 0),
+        )
+
+        self.assertIn(detailed.response.move, mg.legal_moves(position))
+        self.assertIsNotNone(detailed.search_completion)
+        self.assertIsNotNone(detailed.completed_depth)

@@ -40,6 +40,8 @@ class MoveSelectionPolicy(Enum):
     TWO_PLY_MATERIAL = auto()
     FOUR_PLY_FULL_WIDTH = auto()
     FOUR_PLY_ALPHA_BETA = auto()
+    FOUR_PLY_ALPHA_BETA_Q2 = auto()
+    FOUR_PLY_ALPHA_BETA_Q4 = auto()
     MATERIAL_ROOK_MOBILITY = auto()
     MATERIAL_KING_SAFETY_MATERIAL_ONLY = auto()
     MATERIAL_KING_SAFETY = auto()
