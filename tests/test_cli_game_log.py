@@ -21,6 +21,7 @@ from kaname_shogi.model import Side, create_initial_position
 from kaname_shogi.movegen import MoveSelectionPolicy, SearchCompletion, SearchResult
 from kaname_shogi.repetition import RepetitionOutcome, RepetitionOutcomeKind
 from kaname_shogi.search.result import ControlledCompletion
+from kaname_shogi.sfen import SfenPosition, format_sfen
 from kaname_shogi.time_management import TimeManagementConfig
 
 
@@ -187,6 +188,58 @@ class CliGameLogTests(unittest.TestCase):
         self.assertEqual(turn_starts[8]["policy"], q2.name)
         self.assertEqual([event["ply"] for event in turn_results], list(range(8)))
         self.assertTrue(all(event["applied"] for event in turn_results))
+
+    def test_logged_sfen_move_number_matches_each_ply(self):
+        """ターン開始・結果・終局のSFEN手数は0始まりplyに1を足した値になる。
+
+        plyの半分でしかSFEN手数を進めず、同一局面の再現位置を誤って示す不具合を検出する。
+        """
+        # why: USI局面再生で各指し手後に1増えるSFEN手数とCLI分析ログを一致させるため。
+        events = []
+        search_calls = 0
+
+        def stop_after_three_plies(position, policy, rng, control):
+            nonlocal search_calls
+            search_calls += 1
+            if search_calls > 3:
+                raise EOFError
+            return SearchResult(
+                SearchCompletion.COMPLETE, movegen.legal_moves(position)[0]
+            )
+
+        with patch.object(
+            game_search, "search_move_detailed", side_effect=stop_after_three_plies
+        ):
+            record = cli.run_game(
+                mode=cli.GameMode.COMPUTER_VS_COMPUTER,
+                move_selection_policies={
+                    Side.SENTE: MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA,
+                    Side.GOTE: MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA,
+                },
+                clock_settings=CliClockSettings(600_000, 30_000),
+                time_config=self._time_config(),
+                now_ns=lambda: 0,
+                event_sink=events.append,
+                output_fn=lambda _: None,
+            )
+
+        turn_starts = [event for event in events if event["event"] == "turn_start"]
+        turn_results = [event for event in events if event["event"] == "turn_result"]
+        end = next(event for event in events if event["event"] == "game_end")
+        self.assertEqual(len(record.moves), 3)
+        self.assertEqual(len(turn_results), 3)
+        for event in (*turn_starts, *turn_results):
+            with self.subTest(event=event["event"], ply=event["ply"]):
+                self.assertEqual(
+                    event["sfen_before"],
+                    format_sfen(
+                        SfenPosition(record.position_at(event["ply"]), event["ply"] + 1)
+                    ),
+                )
+        self.assertEqual(
+            end["final_sfen"],
+            format_sfen(SfenPosition(record.current_position, end["ply"] + 1)),
+        )
 
     def test_timeout_boundary_is_logged_and_candidate_is_not_applied(self):
         """秒読み期限の一ns手前は着手し、等号では時間切れとして候補を棄却する。

@@ -574,7 +574,7 @@ def _run_computer_turn(
     turn_id = len(record.moves) + 1
     if event_sink is not None:
         sfen_before = format_sfen(
-            SfenPosition(record.current_position, len(record.moves) // 2 + 1)
+            SfenPosition(record.current_position, len(record.moves) + 1)
         )
         event_sink(
             {
@@ -944,7 +944,7 @@ def run_game(
                 "error_type": error_type,
                 "ply": len(record.moves),
                 "final_sfen": format_sfen(
-                    SfenPosition(record.current_position, len(record.moves) // 2 + 1)
+                    SfenPosition(record.current_position, len(record.moves) + 1)
                 ),
                 "remaining_ns": (
                     None
