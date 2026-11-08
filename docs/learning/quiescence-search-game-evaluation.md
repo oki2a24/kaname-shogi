@@ -101,3 +101,28 @@ Python 3.15.2、Ruff 0.16.10と固定依存版一致、hooksPath `.githooks`、�
 本人はbaseline対q2・baseline対q4を各20局、先後各10局、10分＋30秒、平手初期局面で比較する条件を選んだ。勝ち1点・引き分け0.5点・負け0点の勝ち点とW/D/Lを先後別・合算で報告し、時間切れを別集計、統計的有意差や棋力向上を結論しない。固定seedの合法な8手序盤を10通り作り、各序盤を先後入替・両比較組で共通使用する案も了承した。この序盤案を採る理由は同じ先後条件の決定論的棋譜反復を避けるため、というアシスタントの説明であり、本人の回答理由として記録しない。
 
 q2/q4のUSI選択追加を計画へ含める。ShogiHomeはq2/q4各一局を平手初期局面・人間先手・エンジン後手・10分＋30秒で終局まで行い、アシスタントが人間役を担当してUSIログを採取する条件も本人が了承した。本人は2026-11-08に第2段階の[設計](../plans/2026-11-08-quiescence-main-comparison-design.md)と[実装計画](../plans/2026-11-08-quiescence-main-comparison-implementation-plan.md)を明示承認し、コード・テスト実装を開始した。40局比較とShogiHome操作は実装・検証・レビュー後の別承認を待つ。main統合・pushも未承認。
+
+
+## 第2段階の実装・検証記録（2026-11-08）
+
+### Task 1：q2/q4をUSI Difficultyへ追加
+
+- `AlphaBeta4Q2` を `FOUR_PLY_ALPHA_BETA_Q2`、`AlphaBeta4Q4` を `FOUR_PLY_ALPHA_BETA_Q4`へ対応させ、USI option一覧と `setoption` 後最初の `go` へ接続した。通常探索深さ・静止探索上限・時計予算・既定Randomは変更していない。
+- option欠落・誤写像のテストを先に失敗させ、実装後はUSI engine・実入口launcher・4手探索・CLIログの対象テスト75件が成功。写像逆転とoption値の欠落を隔離コピーで検出した。古い「USIにq2/q4はない」というテスト契約は、肯定的な表示契約へ更新した。
+- READMEと `docs/knowledge/usi-engine-response.md` を更新した。commit `ae90625a`。
+
+### Task 2：固定seedの共通8手序盤
+
+- `cli.run_game`へ `opening_random_plies` を追加した。既定0は従来動作、正値はCVC限定、boolでない非負整数を開始前に検証する。指定ply数の間は先後双方をRANDOMとし、その後は開始時に複製した選択方式へ戻す。
+- `--opening-seed` はログ付きCVCに限定し、seedから乱数器を作って8 plyを渡す。`game_start`にはseedと序盤長を、各turnイベントには実際のpolicy・ply・局面を残す。seedなし起動は変更しない。
+- TDDの初回失敗は未実装API署名・CLI optionの欠落であり、metadata専用assertionへは到達していなかった。そのためseed欠落の直接REDだったとは記録しない。実装後に `game_start` からseedを除く変異を隔離実行し、entrypointのmetadata assertionが失敗することを確認した。
+- `test_cli.py` 66件、`test_cli_entrypoint.py` 10件、`test_cli_game_log.py` 12件、計88件が成功した。ply境界を7・9へずらす変異、後手だけRANDOMにする変異、seedを無視する変異、seed metadataを省く変異をすべて対応テストが検出した。commit `a43e5170`。
+
+### Task 3：ログSFENの照合と全体検証
+
+- 独立レビューで、ログの `sfen_before` と `final_sfen` が `len(record.moves) // 2 + 1` を使い、8 plyで第4欄5になることを指摘された。既存 `parse_usi_position` は1 plyごとに手数を1増やすため、正しい値は9である。seed `2026110801`の8手列を独立再生すると、盤面・手番・持駒は一致し、SFEN手数だけが不一致だった。
+- 3 plyのCVCイベントを独立再生するテストを追加。修正前はturn_startのply 1/2/3、turn_resultのply 1/2、game_endの計6箇所でSFEN手数一致assertionが失敗した。`cli.py`のターン開始と終局の二箇所を `len(record.moves) + 1`へ直し、テストが成功した。変更はこのログ計算だけで、探索や時計は変えていない。commit `cb9d8bea`。
+- 初回独立レビューはCritical 0 / Important 1 / Minor 1。SFEN Importantは修正後、同レビュー担当がCritical/Importantの残件なしと再確認した。READMEのq2/q4「USI未接続」というMinorも、実装済みUSI DifficultyとShogiHome実機未確認の区別を明記して直した。Refactor不要と判断した。
+- Ruffのimport修正・format・checkと `git diff --check` が成功。修正後にCLI/USI関連103件・4モジュールが5.537秒、全体1,181件・97モジュールが27.134秒で成功した。
+- 短い実プロセスCVCを0分＋30秒・seed `2026110801`・先手q2/後手q4で起動した。平手から8手すべてRANDOM、その後q2が合法手を返して9手目へ適用、q2探索5.607秒。turn_start 10件にturn_result 9件、9手すべてを `GameRecord`へ合法再生し、各開始SFEN・結果SFEN・予算式・期限余裕・`game_end`のSFENとplyを照合した。9 ply終局SFEN手数は10、プロセス終了コード0、終局statusはinterrupted、reasonはkeyboard_interrupt。これは10分＋30秒本比較の代用ではない。
+- 比較20局/組の時間・成績、ShogiHome実機接続、q4のShogiHome応答は未確認。40局CVCとShogiHome操作は各々別の明示承認待ち。main統合・pushも未承認。最終ブランチレビュー待ち。

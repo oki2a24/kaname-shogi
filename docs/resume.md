@@ -1,22 +1,28 @@
 # 学習・開発の再開案内
 
-## 現在地（2026-11-08、本比較の設計・実装計画承認済み、実装中）
+## 現在地（2026-11-08、実装・検証済み、文書・最終レビュー中）
 
-前段では通常CLIへq2/q4とCVC分析ログを接続し、10分＋30秒の4局予備観察を完了した。全候補は期限内、時間切れ0だが、秒読みだけで始めた手・他局面での期限保証・棋力効果は未確認。結果は3引き分け・q4先手1勝で、4局から強さを結論しない。
+大テーマ「静止探索を通常対局で使い、時間と成績を測る」を、本人承認済みの設計・実装計画に沿って進めている。前段の10分＋30秒CVC予備4局は3引き分け・q4先手1勝、時間切れ0だったが、棋力差や一般的な時間保証は判断できない。4局の詳細とq2/q4の時間分布は[学習記録](learning/quiescence-search-game-evaluation.md)を参照する。
 
-本人はbaseline対q2・baseline対q4を各20局、先後各10局、10分＋30秒、平手初期局面から行う条件を選択した。反復同一棋譜を避ける10 seedの8手共通序盤、勝ち1/引き分け0.5/負け0の先後別集計と時間切れ別記録も合意済み。q2/q4のUSI接続後、ShogiHomeで各一局を平手初期局面・人間先手・エンジン後手・10分＋30秒で終局まで行い、アシスタントが人間役を担当してUSIログを採取する。
+### 実装・検証状態
 
+- Task 1: q2/q4をUSI Difficulty `AlphaBeta4Q2` / `AlphaBeta4Q4`へ接続。commit `ae90625a`。
+- Task 2: CVC用 `--opening-seed`、平手からの共通8 ply RANDOM序盤、一局JSONLへのseed・序盤長記録を追加。commit `a43e5170`。
+- Task 3: CVCイベントのSFEN手数を各plyに合わせて修正。commit `cb9d8bea`。独立レビューが検出した8 ply後の手数ずれ（誤:5、正:9）は、`turn_start` / `turn_result` と `game_end` のSFENを対局記録から再構成するテストで修正・再確認した。
+- 修正版の全1,181テスト・97モジュールが27.134秒で成功。CLI/USI関連103テストも5.537秒で成功。Ruff・差分検査も成功。
+- 正の秒読みを使う短い実プロセスCVC（0分＋30秒）でseed `2026110801` の8手とq2の9手目を確認。9着を合法再生し、各イベントのSFEN、時計予算・期限余裕、終局SFENが一致した。q2探索は約5.607秒。SIGINTで中断した確認用一局であり、10分＋30秒の比較対局や成績材料ではない。ログは `/private/tmp/qeval-cvc-smoke-fixed-fpnn55oc/seeded-cvc.jsonl`。
+- 独立レビューは初回 Critical 0 / Important 1 / Minor 1。ImportantのSFEN手数ずれを修正して再レビューし、追加Critical/Importantなし。MinorのREADME旧記述も更新した。最終ブランチレビュー待ち。
 
-[第2段階の設計](plans/2026-11-08-quiescence-main-comparison-design.md)と[実装計画](plans/2026-11-08-quiescence-main-comparison-implementation-plan.md)は2026-11-08に本人が明示承認した。現在は実装中。40局比較とShogiHome操作は実装・検証・レビュー後の別承認待ち。作業ブランチはcodex/quiescence-game-evaluation、計画承認時点のHEADはc13582ae、ローカルmainは5b770af2。承認済み設計・計画と状態案内の文書変更があり、.antigravity/tasks、既存未追跡比較データ、移行・worktree保全物は保持している。main統合・pushは未承認。
-## 今回の実装状態
+設計・実装手順・制約は[本人承認済み設計](plans/2026-11-08-quiescence-main-comparison-design.md)と[本人承認済み実装計画](plans/2026-11-08-quiescence-main-comparison-implementation-plan.md)、実施経緯は[学習記録](learning/quiescence-search-game-evaluation.md)を参照する。作業先は `/Users/oki2a24/kaname-shogi`、ブランチは `codex/quiescence-game-evaluation`。q2/q4本比較の40局、ShogiHome各一局、main統合・pushは未実施・未承認。既存の未追跡比較データ、`.antigravity/tasks/`、移行・worktree保全物は保持している。
 
-作業先は`/Users/oki2a24/kaname-shogi`、作業ブランチは`codex/quiescence-game-evaluation`。Task 1 `6b0b551d`、Task 2 `6c1cde8b`、Task 3 `aef7764f`、Task 4比較CLI回帰修正`3ffb1505`、レビュー記録`c66fa71d`、4局結果記録`627ca0de`がコミット済み。失敗した比較系15モジュール・137テストの直列実行と、その後の全1,173テスト・97モジュール（19.222秒）が成功。Ruff check・format check・差分検査とCVCログの実プロセス確認も成功。Python 3.15.2、Ruff 0.16.10（固定版一致）、`core.hooksPath=.githooks`を開始時に確認した。
+## 次の承認段階
 
-4局のログ・標準出力・標準エラー・終了コードと[集計結果](../data/comparison/runs/quiescence-game-evaluation-pilot-2026-11-07/analysis-summary.json)を`data/comparison/runs/quiescence-game-evaluation-pilot-2026-11-07/`に保存した。既存比較出力を変更せず、保全対象の未追跡データも維持している。4局目はログ理由`checkmate`・先手勝ちだが、stdoutは「後手が投了しました」と表示し、勝者のみ一致する。表示と構造化理由の差を記録し、今回の計測後はコード変更していない。
+1. 実装・検証・独立レビュー・記録を完了し、状態を照合する。
+2. 40局のCVC本比較は実行直前に別途明示承認を得る。条件はbaseline対q2・baseline対q4各20局、各組で先後10局ずつ、10 seed、10分＋30秒、固定seedの共通8手序盤。
+3. ShogiHomeでq2/q4各一局を行う場合も別途明示承認を得る。人間先手はアシスタント、エンジン後手、平手・10分＋30秒。設定変更が必要なら変更内容を先に提示して承認を得る。
+4. main統合・pushは別途承認後にのみ行う。
 
-今回開始時に`main`とローカル`origin/main`が`5b770af227ba6a127cd9d59e533d30522fd1b4f3`で一致し、追跡差分なしを確認した。GitHubの最新状態は照会していない。設計・実装計画の開始状態、1,152件/95モジュール・18.838秒のbaselineなどは作成時点の履歴であり、現在の検証結果と区別する。前テーマの背景とAlphaBeta4・q2/q4診断実測は[引き継ぎ](handover-quiescence-search-game-evaluation.md)に保存している。
-
-旧主線「駒得以外の局面評価を育てる」は本人判断で一区切り。成りに近づく進行度と比較CLI全量30分目標は保留。期限付き保全の次の判定は2026-12-03、比較データ保管先の相談は2027-02-01以降。既存の未追跡比較・退避物を保持する。以下の旧現在地と旧主線未完了表記は当時の履歴であり、現行の選択は本節を参照する。
+開始時の背景と予備結果は[引き継ぎ](handover-quiescence-search-game-evaluation.md)に保存している。過去の状態や作業場所は作成時点の履歴として扱い、現状はこの節とGit状態を照合する。
 
 ## 前テーマの状態（2026-11-04〜07の履歴、期限後の単発全量実測済み・目標未達）
 
