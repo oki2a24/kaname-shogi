@@ -1,8 +1,8 @@
 # 学習・開発の再開案内
 
-## 現在地（2026-11-08、実装・検証・レビュー済み、本比較・ShogiHome承認待ち）
+## 現在地（2026-11-08、通常CLI本比較完了・ShogiHome実施段階承認待ち）
 
-大テーマ「静止探索を通常対局で使い、時間と成績を測る」を、本人承認済みの設計・実装計画に沿って進めている。前段の10分＋30秒CVC予備4局は3引き分け・q4先手1勝、時間切れ0だったが、棋力差や一般的な時間保証は判断できない。4局の詳細とq2/q4の時間分布は[学習記録](learning/quiescence-search-game-evaluation.md)を参照する。
+大テーマ「静止探索を通常対局で使い、時間と成績を測る」の実装・検証・独立レビューと、本人の別承認を得た40局の通常CLI CVCを完了した。baseline対q2はq2 1勝12分7敗・7.0/20点、baseline対q4はq4 1勝11分8敗・6.5/20点。時間切れはいずれも0だが、候補側が先手か後手かで結果が大きく異なり、小規模な記述比較から棋力差は結論しない。[学習記録](learning/quiescence-search-game-evaluation.md)と[40局の詳細集計](../data/comparison/runs/quiescence-game-evaluation-main-2026-11-08/analysis-summary.json)を参照する。
 
 ### 実装・検証状態
 
@@ -13,14 +13,13 @@
 - 正の秒読みを使う短い実プロセスCVC（0分＋30秒）でseed `2026110801` の8手とq2の9手目を確認。9着を合法再生し、各イベントのSFEN、時計予算・期限余裕、終局SFENが一致した。q2探索は約5.607秒。SIGINTで中断した確認用一局であり、10分＋30秒の比較対局や成績材料ではない。ログは `/private/tmp/qeval-cvc-smoke-fixed-fpnn55oc/seeded-cvc.jsonl`。
 - 初回独立レビューはCritical 0 / Important 1 / Minor 1。ImportantのSFEN手数ずれを修正して再レビューし、追加Critical/Importantなし。README旧記述も更新した。最終ブランチレビューはCritical 0 / Important 0 / Minor 1で完了。Minorは中断表示時に `game_end.remaining_ns` が一手前となる限定条件のログずれで、完局成績に影響しないため保留として記録した。
 
-設計・実装手順・制約は[本人承認済み設計](plans/2026-11-08-quiescence-main-comparison-design.md)と[本人承認済み実装計画](plans/2026-11-08-quiescence-main-comparison-implementation-plan.md)、実施経緯は[学習記録](learning/quiescence-search-game-evaluation.md)を参照する。作業先は `/Users/oki2a24/kaname-shogi`、ブランチは `codex/quiescence-game-evaluation`。q2/q4本比較の40局、ShogiHome各一局、main統合・pushは未実施・未承認。既存の未追跡比較データ、`.antigravity/tasks/`、移行・worktree保全物は保持している。
+設計・実装手順・制約は[本人承認済み設計](plans/2026-11-08-quiescence-main-comparison-design.md)と[本人承認済み実装計画](plans/2026-11-08-quiescence-main-comparison-implementation-plan.md)、実施経緯は[学習記録](learning/quiescence-search-game-evaluation.md)を参照する。作業先は `/Users/oki2a24/kaname-shogi`、ブランチは `codex/quiescence-game-evaluation`。ShogiHomeのq2/q4各一局、main統合・pushは未実施・未承認。既存の未追跡比較データ、`.antigravity/tasks/`、移行・worktree保全物は保持している。
 
 ## 次の承認段階
 
-1. 実装・検証・独立レビュー・記録を完了し、状態を照合する。
-2. 40局のCVC本比較は実行直前に別途明示承認を得る。条件はbaseline対q2・baseline対q4各20局、各組で先後10局ずつ、10 seed、10分＋30秒、固定seedの共通8手序盤。
-3. ShogiHomeでq2/q4各一局を行う場合も別途明示承認を得る。人間先手はアシスタント、エンジン後手、平手・10分＋30秒。設定変更が必要なら変更内容を先に提示して承認を得る。
-4. main統合・pushは別途承認後にのみ行う。
+1. 通常CLIの40局CVC本比較は完了し、条件・結果・合法棋譜再生を照合済み。
+2. ShogiHomeでq2/q4各一局を行う前に実施段階の明示承認を得る。条件案は人間先手（アシスタント）、エンジン後手、平手・10分＋30秒。設定変更が必要なら、変更内容・保存・再起動・復帰手順を先に提示して承認を得る。
+3. main統合・pushは別途承認後にのみ行う。
 
 開始時の背景と予備結果は[引き継ぎ](handover-quiescence-search-game-evaluation.md)に保存している。過去の状態や作業場所は作成時点の履歴として扱い、現状はこの節とGit状態を照合する。
 

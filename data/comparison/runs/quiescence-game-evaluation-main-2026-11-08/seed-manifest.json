@@ -1,0 +1,522 @@
+{
+  "format": "quiescence-game-evaluation-cvc-seed-manifest-v1",
+  "created_at_local": "2026-11-08T10:39:11.682032+09:00",
+  "opening_generation": "random.Random(seed) + legal_moves + choose_weak_move; 平手から両側RANDOMで8手",
+  "seeds": [
+    2026110801,
+    2026110802,
+    2026110803,
+    2026110804,
+    2026110805,
+    2026110806,
+    2026110807,
+    2026110808,
+    2026110809,
+    2026110810
+  ],
+  "opening_sequences_usi": {
+    "2026110801": [
+      "6i7h",
+      "6a6b",
+      "4g4f",
+      "4a5b",
+      "5i4h",
+      "3a4b",
+      "6g6f",
+      "5a6a"
+    ],
+    "2026110802": [
+      "4i3h",
+      "1a1b",
+      "5g5f",
+      "8b3b",
+      "9g9f",
+      "4a4b",
+      "8h9g",
+      "2c2d"
+    ],
+    "2026110803": [
+      "3i3h",
+      "7a7b",
+      "4i3i",
+      "5a6b",
+      "9i9h",
+      "2c2d",
+      "1i1h",
+      "1c1d"
+    ],
+    "2026110804": [
+      "3i4h",
+      "6c6d",
+      "7g7f",
+      "6a7b",
+      "4g4f",
+      "7a6b",
+      "4i3i",
+      "4a5b"
+    ],
+    "2026110805": [
+      "5i6h",
+      "5a5b",
+      "4i4h",
+      "4a4b",
+      "6h5i",
+      "2c2d",
+      "4h4i",
+      "3c3d"
+    ],
+    "2026110806": [
+      "5i5h",
+      "8b3b",
+      "2h4h",
+      "1c1d",
+      "7g7f",
+      "3b4b",
+      "8h3c",
+      "1a1c"
+    ],
+    "2026110807": [
+      "7i6h",
+      "5a6b",
+      "5i5h",
+      "6a5a",
+      "1i1h",
+      "3a3b",
+      "3i3h",
+      "2c2d"
+    ],
+    "2026110808": [
+      "6i5h",
+      "7c7d",
+      "5i4h",
+      "5a4b",
+      "2h3h",
+      "4b5b",
+      "5h6h",
+      "3a4b"
+    ],
+    "2026110809": [
+      "3i4h",
+      "3c3d",
+      "7i6h",
+      "2b4d",
+      "4i3i",
+      "4d1g",
+      "5i4i",
+      "5a5b"
+    ],
+    "2026110810": [
+      "7i7h",
+      "5c5d",
+      "2g2f",
+      "7a6b",
+      "4i5h",
+      "4c4d",
+      "9i9h",
+      "6a7b"
+    ]
+  },
+  "unique_opening_sequences": 10,
+  "game_schedule": [
+    {
+      "game_index": 1,
+      "seed": 2026110801,
+      "candidate": "q2",
+      "candidate_side": "sente",
+      "sente_policy_number": 9,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-01-seed-2026110801-q2-sente.jsonl"
+    },
+    {
+      "game_index": 2,
+      "seed": 2026110801,
+      "candidate": "q2",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 9,
+      "opening_random_plies": 8,
+      "game_log": "game-02-seed-2026110801-q2-gote.jsonl"
+    },
+    {
+      "game_index": 3,
+      "seed": 2026110801,
+      "candidate": "q4",
+      "candidate_side": "sente",
+      "sente_policy_number": 10,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-03-seed-2026110801-q4-sente.jsonl"
+    },
+    {
+      "game_index": 4,
+      "seed": 2026110801,
+      "candidate": "q4",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 10,
+      "opening_random_plies": 8,
+      "game_log": "game-04-seed-2026110801-q4-gote.jsonl"
+    },
+    {
+      "game_index": 5,
+      "seed": 2026110802,
+      "candidate": "q4",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 10,
+      "opening_random_plies": 8,
+      "game_log": "game-05-seed-2026110802-q4-gote.jsonl"
+    },
+    {
+      "game_index": 6,
+      "seed": 2026110802,
+      "candidate": "q4",
+      "candidate_side": "sente",
+      "sente_policy_number": 10,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-06-seed-2026110802-q4-sente.jsonl"
+    },
+    {
+      "game_index": 7,
+      "seed": 2026110802,
+      "candidate": "q2",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 9,
+      "opening_random_plies": 8,
+      "game_log": "game-07-seed-2026110802-q2-gote.jsonl"
+    },
+    {
+      "game_index": 8,
+      "seed": 2026110802,
+      "candidate": "q2",
+      "candidate_side": "sente",
+      "sente_policy_number": 9,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-08-seed-2026110802-q2-sente.jsonl"
+    },
+    {
+      "game_index": 9,
+      "seed": 2026110803,
+      "candidate": "q2",
+      "candidate_side": "sente",
+      "sente_policy_number": 9,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-09-seed-2026110803-q2-sente.jsonl"
+    },
+    {
+      "game_index": 10,
+      "seed": 2026110803,
+      "candidate": "q2",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 9,
+      "opening_random_plies": 8,
+      "game_log": "game-10-seed-2026110803-q2-gote.jsonl"
+    },
+    {
+      "game_index": 11,
+      "seed": 2026110803,
+      "candidate": "q4",
+      "candidate_side": "sente",
+      "sente_policy_number": 10,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-11-seed-2026110803-q4-sente.jsonl"
+    },
+    {
+      "game_index": 12,
+      "seed": 2026110803,
+      "candidate": "q4",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 10,
+      "opening_random_plies": 8,
+      "game_log": "game-12-seed-2026110803-q4-gote.jsonl"
+    },
+    {
+      "game_index": 13,
+      "seed": 2026110804,
+      "candidate": "q4",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 10,
+      "opening_random_plies": 8,
+      "game_log": "game-13-seed-2026110804-q4-gote.jsonl"
+    },
+    {
+      "game_index": 14,
+      "seed": 2026110804,
+      "candidate": "q4",
+      "candidate_side": "sente",
+      "sente_policy_number": 10,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-14-seed-2026110804-q4-sente.jsonl"
+    },
+    {
+      "game_index": 15,
+      "seed": 2026110804,
+      "candidate": "q2",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 9,
+      "opening_random_plies": 8,
+      "game_log": "game-15-seed-2026110804-q2-gote.jsonl"
+    },
+    {
+      "game_index": 16,
+      "seed": 2026110804,
+      "candidate": "q2",
+      "candidate_side": "sente",
+      "sente_policy_number": 9,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-16-seed-2026110804-q2-sente.jsonl"
+    },
+    {
+      "game_index": 17,
+      "seed": 2026110805,
+      "candidate": "q2",
+      "candidate_side": "sente",
+      "sente_policy_number": 9,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-17-seed-2026110805-q2-sente.jsonl"
+    },
+    {
+      "game_index": 18,
+      "seed": 2026110805,
+      "candidate": "q2",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 9,
+      "opening_random_plies": 8,
+      "game_log": "game-18-seed-2026110805-q2-gote.jsonl"
+    },
+    {
+      "game_index": 19,
+      "seed": 2026110805,
+      "candidate": "q4",
+      "candidate_side": "sente",
+      "sente_policy_number": 10,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-19-seed-2026110805-q4-sente.jsonl"
+    },
+    {
+      "game_index": 20,
+      "seed": 2026110805,
+      "candidate": "q4",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 10,
+      "opening_random_plies": 8,
+      "game_log": "game-20-seed-2026110805-q4-gote.jsonl"
+    },
+    {
+      "game_index": 21,
+      "seed": 2026110806,
+      "candidate": "q4",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 10,
+      "opening_random_plies": 8,
+      "game_log": "game-21-seed-2026110806-q4-gote.jsonl"
+    },
+    {
+      "game_index": 22,
+      "seed": 2026110806,
+      "candidate": "q4",
+      "candidate_side": "sente",
+      "sente_policy_number": 10,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-22-seed-2026110806-q4-sente.jsonl"
+    },
+    {
+      "game_index": 23,
+      "seed": 2026110806,
+      "candidate": "q2",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 9,
+      "opening_random_plies": 8,
+      "game_log": "game-23-seed-2026110806-q2-gote.jsonl"
+    },
+    {
+      "game_index": 24,
+      "seed": 2026110806,
+      "candidate": "q2",
+      "candidate_side": "sente",
+      "sente_policy_number": 9,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-24-seed-2026110806-q2-sente.jsonl"
+    },
+    {
+      "game_index": 25,
+      "seed": 2026110807,
+      "candidate": "q2",
+      "candidate_side": "sente",
+      "sente_policy_number": 9,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-25-seed-2026110807-q2-sente.jsonl"
+    },
+    {
+      "game_index": 26,
+      "seed": 2026110807,
+      "candidate": "q2",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 9,
+      "opening_random_plies": 8,
+      "game_log": "game-26-seed-2026110807-q2-gote.jsonl"
+    },
+    {
+      "game_index": 27,
+      "seed": 2026110807,
+      "candidate": "q4",
+      "candidate_side": "sente",
+      "sente_policy_number": 10,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-27-seed-2026110807-q4-sente.jsonl"
+    },
+    {
+      "game_index": 28,
+      "seed": 2026110807,
+      "candidate": "q4",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 10,
+      "opening_random_plies": 8,
+      "game_log": "game-28-seed-2026110807-q4-gote.jsonl"
+    },
+    {
+      "game_index": 29,
+      "seed": 2026110808,
+      "candidate": "q4",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 10,
+      "opening_random_plies": 8,
+      "game_log": "game-29-seed-2026110808-q4-gote.jsonl"
+    },
+    {
+      "game_index": 30,
+      "seed": 2026110808,
+      "candidate": "q4",
+      "candidate_side": "sente",
+      "sente_policy_number": 10,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-30-seed-2026110808-q4-sente.jsonl"
+    },
+    {
+      "game_index": 31,
+      "seed": 2026110808,
+      "candidate": "q2",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 9,
+      "opening_random_plies": 8,
+      "game_log": "game-31-seed-2026110808-q2-gote.jsonl"
+    },
+    {
+      "game_index": 32,
+      "seed": 2026110808,
+      "candidate": "q2",
+      "candidate_side": "sente",
+      "sente_policy_number": 9,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-32-seed-2026110808-q2-sente.jsonl"
+    },
+    {
+      "game_index": 33,
+      "seed": 2026110809,
+      "candidate": "q2",
+      "candidate_side": "sente",
+      "sente_policy_number": 9,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-33-seed-2026110809-q2-sente.jsonl"
+    },
+    {
+      "game_index": 34,
+      "seed": 2026110809,
+      "candidate": "q2",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 9,
+      "opening_random_plies": 8,
+      "game_log": "game-34-seed-2026110809-q2-gote.jsonl"
+    },
+    {
+      "game_index": 35,
+      "seed": 2026110809,
+      "candidate": "q4",
+      "candidate_side": "sente",
+      "sente_policy_number": 10,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-35-seed-2026110809-q4-sente.jsonl"
+    },
+    {
+      "game_index": 36,
+      "seed": 2026110809,
+      "candidate": "q4",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 10,
+      "opening_random_plies": 8,
+      "game_log": "game-36-seed-2026110809-q4-gote.jsonl"
+    },
+    {
+      "game_index": 37,
+      "seed": 2026110810,
+      "candidate": "q4",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 10,
+      "opening_random_plies": 8,
+      "game_log": "game-37-seed-2026110810-q4-gote.jsonl"
+    },
+    {
+      "game_index": 38,
+      "seed": 2026110810,
+      "candidate": "q4",
+      "candidate_side": "sente",
+      "sente_policy_number": 10,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-38-seed-2026110810-q4-sente.jsonl"
+    },
+    {
+      "game_index": 39,
+      "seed": 2026110810,
+      "candidate": "q2",
+      "candidate_side": "gote",
+      "sente_policy_number": 5,
+      "gote_policy_number": 9,
+      "opening_random_plies": 8,
+      "game_log": "game-39-seed-2026110810-q2-gote.jsonl"
+    },
+    {
+      "game_index": 40,
+      "seed": 2026110810,
+      "candidate": "q2",
+      "candidate_side": "sente",
+      "sente_policy_number": 9,
+      "gote_policy_number": 5,
+      "opening_random_plies": 8,
+      "game_log": "game-40-seed-2026110810-q2-sente.jsonl"
+    }
+  ]
+}
