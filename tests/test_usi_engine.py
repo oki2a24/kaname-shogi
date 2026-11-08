@@ -179,12 +179,12 @@ class UsiEngineFunctionTests(unittest.TestCase):
             _run_engine(ScriptedInput(commands), outputs.append, random.Random(0))
         return calls, outputs
 
-    def test_answers_usi_with_difficulty_combo_before_usiok(self):
-        """usiへDifficulty comboをusiokより先に通知する。
+    def test_answers_usi_with_quiescence_difficulty_values(self):
+        """usiへq2/q4を含むDifficulty値をusiokより先に通知する。
 
-        optionを通知し忘れたり、usiokの後へ出してGUI側の設定機会を失う誤りを
-        検出する。
+        q2/q4をShogiHome等のGUIで選べない、またはusiok後に通知する誤りを検出する。
         """
+        # why: option通知の欠落や応答順のずれでGUIからq2/q4を選べなくなるため。
         outputs = []
 
         _run_engine(ScriptedInput(["usi", "isready", "quit"]), outputs.append)
@@ -194,11 +194,35 @@ class UsiEngineFunctionTests(unittest.TestCase):
             [
                 "id name kaname-shogi",
                 "id author kaname-shogi project",
-                "option name Difficulty type combo default Random var Random var Material var TwoPlyMaterial var FullWidth4 var AlphaBeta4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceValuePlusV",
+                "option name Difficulty type combo default Random var Random var Material var TwoPlyMaterial var FullWidth4 var AlphaBeta4 var AlphaBeta4Q2 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceValuePlusV",
                 "usiok",
                 "readyok",
             ],
         )
+
+    def test_applies_quiescence_difficulty_to_matching_search_policy(self):
+        """q2/q4のDifficulty値を一致する内部探索方針へ設定する。
+
+        値の未受付やq2とq4の入れ替わりで表示名と実探索が異なる誤りを検出する。
+        """
+        # why: GUIから指定した静止探索上限と実際に探索する上限の不一致を検出するため。
+        cases = (
+            ("AlphaBeta4Q2", MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2),
+            ("aLpHaBeTa4Q4", MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4),
+        )
+        for value, expected_policy in cases:
+            with self.subTest(value=value):
+                calls, _ = self._run_with_policy_spy(
+                    [
+                        f"setoption name Difficulty value {value}",
+                        "position startpos moves 7g7f",
+                        "go",
+                        "quit",
+                    ]
+                )
+
+                self.assertEqual(len(calls), 1)
+                self.assertIs(calls[0][2], expected_policy)
 
     def test_ignores_setoption_gameover_and_unknown_commands(self):
         """未対応の設定・終局通知・未知コマンドでは応答しない。
@@ -225,7 +249,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
             [
                 "id name kaname-shogi",
                 "id author kaname-shogi project",
-                "option name Difficulty type combo default Random var Random var Material var TwoPlyMaterial var FullWidth4 var AlphaBeta4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceValuePlusV",
+                "option name Difficulty type combo default Random var Random var Material var TwoPlyMaterial var FullWidth4 var AlphaBeta4 var AlphaBeta4Q2 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceValuePlusV",
                 "usiok",
             ],
         )
@@ -1122,7 +1146,7 @@ class UsiEngineProcessTests(unittest.TestCase):
             self.assertEqual(reader.read_line(), "id author kaname-shogi project")
             self.assertEqual(
                 reader.read_line(),
-                "option name Difficulty type combo default Random var Random var Material var TwoPlyMaterial var FullWidth4 var AlphaBeta4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceValuePlusV",
+                "option name Difficulty type combo default Random var Random var Material var TwoPlyMaterial var FullWidth4 var AlphaBeta4 var AlphaBeta4Q2 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceValuePlusV",
             )
             self.assertEqual(reader.read_line(), "usiok")
 

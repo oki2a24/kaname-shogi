@@ -838,11 +838,12 @@ class CliGameLogTests(unittest.TestCase):
                         run_game.assert_not_called()
                         self.assertFalse(path.exists())
 
-    def test_usi_difficulty_listing_does_not_expose_quiescence_modes(self):
-        """q2/q4を通常CLIだけに公開し、USIの固定Difficulty一覧を保つ。
+    def test_usi_difficulty_listing_exposes_quiescence_modes(self):
+        """USI Difficulty一覧にq2/q4を公開する。
 
-        列挙型の追加に引きずられてUSIの公開選択肢まで増える誤りを検出する。
+        通常CLIだけに留めて、USIから静止探索方式を選べない誤りを検出する。
         """
+        # why: 実際のUSI初期応答でGUIへq2/q4が通知される契約を保つため。
         config = self._time_config()
         source = Mock()
         source.read_line.side_effect = (
@@ -866,8 +867,8 @@ class CliGameLogTests(unittest.TestCase):
             if line.startswith("option name Difficulty")
         )
         self.assertIn("var AlphaBeta4", difficulty_line)
-        self.assertNotIn("Q2", difficulty_line)
-        self.assertNotIn("Q4", difficulty_line)
+        self.assertIn("var AlphaBeta4Q2", difficulty_line)
+        self.assertIn("var AlphaBeta4Q4", difficulty_line)
 
 
 if __name__ == "__main__":

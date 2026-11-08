@@ -9,7 +9,7 @@ from unittest.mock import patch
 from usi_test_support import run_isolated
 
 from kaname_shogi import game_search, usi_engine
-from kaname_shogi.movegen import MoveSelectionPolicy
+from kaname_shogi.movegen import MoveSelectionPolicy, legal_moves
 from kaname_shogi.search import alpha_beta, minimax
 from kaname_shogi.search.result import (
     ControlledCompletion,
@@ -22,6 +22,7 @@ from kaname_shogi.search.result import (
 from kaname_shogi.search_control import SearchControl
 from kaname_shogi.time_management import TimeManagementConfig
 from kaname_shogi.usi_move import parse_usi_move
+from kaname_shogi.usi_position import parse_usi_position
 
 
 def fixed_config() -> TimeManagementConfig:
@@ -74,10 +75,53 @@ def policy_input(policy: MoveSelectionPolicy) -> str:
     return {
         MoveSelectionPolicy.FOUR_PLY_FULL_WIDTH: "FullWidth4",
         MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA: "AlphaBeta4",
+        MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2: "AlphaBeta4Q2",
+        MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4: "AlphaBeta4Q4",
     }[policy]
 
 
 class UsiFourPlyIntegrationTests(unittest.TestCase):
+    def test_quiescence_difficulty_values_return_legal_bestmoves_without_diagnostics(
+        self,
+    ):
+        """q2/q4を実USI入口で選ぶと合法なbestmoveだけを返す。
+
+        Difficultyを通知しない、誤った方針へ接続する、診断行をUSI出力へ混ぜる誤りを検出する。
+        """
+        # why: ShogiHome接続時に方式選択が探索へ届き、USI応答列を保つことを確かめるため。
+        cases = ("AlphaBeta4Q2", "AlphaBeta4Q4")
+        position_command = "position startpos moves 7g7f"
+        position = parse_usi_position(position_command).position
+        expected_prefix = [
+            "id name kaname-shogi",
+            "id author kaname-shogi project",
+        ]
+
+        for value in cases:
+            with self.subTest(value=value):
+                outputs = run_commands(
+                    [
+                        "usi",
+                        f"setoption name Difficulty value {value}",
+                        position_command,
+                        "go",
+                    ],
+                    config=fixed_config(),
+                )
+
+                self.assertEqual(outputs[:2], expected_prefix)
+                option_line = next(
+                    line
+                    for line in outputs
+                    if line.startswith("option name Difficulty")
+                )
+                self.assertIn(f"var {value}", option_line)
+                self.assertEqual(outputs[3], "usiok")
+                self.assertEqual(len(outputs), 5)
+                self.assertTrue(outputs[4].startswith("bestmove "))
+                move = parse_usi_move(outputs[4].split()[1])
+                self.assertIn(move, legal_moves(position))
+
     def test_usi_uses_game_search_adapter(self):
         """USIの探索入口は制御結果変換を持つ共通アダプターを参照する。
 
