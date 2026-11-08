@@ -1,6 +1,6 @@
 # 静止探索の本比較とShogiHome確認 実装計画
 
-> **状態:** 2026-11-08、本人が本設計と本実装計画を明示承認。Task 1・2の実装、Task 3の検証・独立レビュー修正再確認・文書記録は完了し、最終ブランチレビュー待ち。40局CVC比較・ShogiHome操作はこの承認に含まず、実施段階の別承認を待つ。main統合・pushも未承認。
+> **状態:** 2026-11-08、本人が本設計と本実装計画を明示承認。Task 1・2の実装、Task 3の検証・独立レビュー修正再確認・文書記録は完了し、最終ブランチレビューはCritical 0 / Important 0 / Minor 1で完了（Minorは中断ログ時計の不整合、interrupted扱いで保留）。40局CVC比較・ShogiHome操作はこの承認に含まず、実施段階の別承認を待つ。main統合・pushも未承認。
 >
 > **AIエージェントへの指示:** REQUIRED SUB-SKILL: この計画を実行するにはexecuting-plansスキルを使用する。承認前はコード・テストを変更せず、CVC・ShogiHomeの比較も実行しない。
 
@@ -140,6 +140,7 @@ cli.run_gameへkeyword-only引数opening_random_plies: int = 0を追加する。
 
 - Task 1のUSI接続は実装済み。未対応option・誤写像のRedを確認し、対象75件/4モジュールと全1,175件/97モジュールが成功。Ruff、差分検査、二種類の変異確認、独立レビューを完了。
 - Task 2の共通8手序盤とseed付きJSONL、Task 3のSFEN/ply整合・実プロセスCVC・合法再生・全体検証・独立レビューでの修正再確認を完了。seed metadata専用の初回RedはAPI署名Redに先行を遮られたため、同条件のseed省略変異がテストで失敗することを別に確認した。
+- 最終レビューのMinor（保留）: 着手適用後・turn_result保存後に盤面表示でCtrl-Cになる場合、外側clockの代入前なのでinterrupted game_endのremaining_nsが一手前の値。完局のみを本比較へ使い、後続は未完ログで停止する計画のため今回は変更しない。
 - 40局のseed開幕・対局成績・時計消費は未測定。約6時間半は予備4局の平均に基づく単純換算。
 - ShogiHomeの現在画面・設定値・登録パス・USIログ・q2/q4実起動は未確認。
 - main統合・push・大テーマ全体の完了は未承認。

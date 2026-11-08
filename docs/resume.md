@@ -1,6 +1,6 @@
 # 学習・開発の再開案内
 
-## 現在地（2026-11-08、実装・検証済み、文書・最終レビュー中）
+## 現在地（2026-11-08、実装・検証・レビュー済み、本比較・ShogiHome承認待ち）
 
 大テーマ「静止探索を通常対局で使い、時間と成績を測る」を、本人承認済みの設計・実装計画に沿って進めている。前段の10分＋30秒CVC予備4局は3引き分け・q4先手1勝、時間切れ0だったが、棋力差や一般的な時間保証は判断できない。4局の詳細とq2/q4の時間分布は[学習記録](learning/quiescence-search-game-evaluation.md)を参照する。
 
@@ -11,7 +11,7 @@
 - Task 3: CVCイベントのSFEN手数を各plyに合わせて修正。commit `cb9d8bea`。独立レビューが検出した8 ply後の手数ずれ（誤:5、正:9）は、`turn_start` / `turn_result` と `game_end` のSFENを対局記録から再構成するテストで修正・再確認した。
 - 修正版の全1,181テスト・97モジュールが27.134秒で成功。CLI/USI関連103テストも5.537秒で成功。Ruff・差分検査も成功。
 - 正の秒読みを使う短い実プロセスCVC（0分＋30秒）でseed `2026110801` の8手とq2の9手目を確認。9着を合法再生し、各イベントのSFEN、時計予算・期限余裕、終局SFENが一致した。q2探索は約5.607秒。SIGINTで中断した確認用一局であり、10分＋30秒の比較対局や成績材料ではない。ログは `/private/tmp/qeval-cvc-smoke-fixed-fpnn55oc/seeded-cvc.jsonl`。
-- 独立レビューは初回 Critical 0 / Important 1 / Minor 1。ImportantのSFEN手数ずれを修正して再レビューし、追加Critical/Importantなし。MinorのREADME旧記述も更新した。最終ブランチレビュー待ち。
+- 初回独立レビューはCritical 0 / Important 1 / Minor 1。ImportantのSFEN手数ずれを修正して再レビューし、追加Critical/Importantなし。README旧記述も更新した。最終ブランチレビューはCritical 0 / Important 0 / Minor 1で完了。Minorは中断表示時に `game_end.remaining_ns` が一手前となる限定条件のログずれで、完局成績に影響しないため保留として記録した。
 
 設計・実装手順・制約は[本人承認済み設計](plans/2026-11-08-quiescence-main-comparison-design.md)と[本人承認済み実装計画](plans/2026-11-08-quiescence-main-comparison-implementation-plan.md)、実施経緯は[学習記録](learning/quiescence-search-game-evaluation.md)を参照する。作業先は `/Users/oki2a24/kaname-shogi`、ブランチは `codex/quiescence-game-evaluation`。q2/q4本比較の40局、ShogiHome各一局、main統合・pushは未実施・未承認。既存の未追跡比較データ、`.antigravity/tasks/`、移行・worktree保全物は保持している。
 

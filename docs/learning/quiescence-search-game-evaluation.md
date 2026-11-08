@@ -125,4 +125,6 @@ q2/q4のUSI選択追加を計画へ含める。ShogiHomeはq2/q4各一局を平�
 - 初回独立レビューはCritical 0 / Important 1 / Minor 1。SFEN Importantは修正後、同レビュー担当がCritical/Importantの残件なしと再確認した。READMEのq2/q4「USI未接続」というMinorも、実装済みUSI DifficultyとShogiHome実機未確認の区別を明記して直した。Refactor不要と判断した。
 - Ruffのimport修正・format・checkと `git diff --check` が成功。修正後にCLI/USI関連103件・4モジュールが5.537秒、全体1,181件・97モジュールが27.134秒で成功した。
 - 短い実プロセスCVCを0分＋30秒・seed `2026110801`・先手q2/後手q4で起動した。平手から8手すべてRANDOM、その後q2が合法手を返して9手目へ適用、q2探索5.607秒。turn_start 10件にturn_result 9件、9手すべてを `GameRecord`へ合法再生し、各開始SFEN・結果SFEN・予算式・期限余裕・`game_end`のSFENとplyを照合した。9 ply終局SFEN手数は10、プロセス終了コード0、終局statusはinterrupted、reasonはkeyboard_interrupt。これは10分＋30秒本比較の代用ではない。
-- 比較20局/組の時間・成績、ShogiHome実機接続、q4のShogiHome応答は未確認。40局CVCとShogiHome操作は各々別の明示承認待ち。main統合・pushも未承認。最終ブランチレビュー待ち。
+- 最終ブランチレビュー（base `5b770af227ba6a127cd9d59e533d30522fd1b4f3`、HEAD `4d12d09bb234ccae89c23f7037c9a56725bb5780`）はCritical 0 / Important 0 / Minor 1で、技術的にはマージ可能との評価。関連9モジュール196テストは19.751秒で成功し、5つの重点契約に未解決指摘はない。
+- **Minor（保留）**：着手適用と `turn_result` 保存の後、`run_game` が時計を受け取る前に盤面表示でCtrl-Cになると、中断 `game_end` の `remaining_ns` は直前値のままになる。レビューの独立再現はturn_result先手599秒・game_end先手600秒。終局statusは`interrupted`で完局成績には混ざらず、本比較の完局ログを誤集計しないためこのレビュー修正パスでは変更しない。将来、中断局ログの時計整合を必要とする場合に狭い回帰テストと合わせて対応する。
+- 比較20局/組の時間・成績、ShogiHome実機接続、q4のShogiHome応答は未確認。40局CVCとShogiHome操作は各々別の明示承認待ち。main統合・pushも未承認。
