@@ -1,6 +1,8 @@
 """通常CLIの静止探索選択と対局イベント記録を検証する。"""
 
+import inspect
 import json
+import random
 import sys
 import unittest
 from contextlib import redirect_stdout
@@ -126,6 +128,65 @@ class CliGameLogTests(unittest.TestCase):
         second_clock = trace.index("clock", trace.index("clock") + 1)
         self.assertLess(trace.index("search"), second_clock)
         self.assertLess(second_clock, trace.index("turn_result"))
+
+    def test_opening_seed_metadata_and_policy_sequence_are_logged(self):
+        """game_startへseedと8手長を記録し、turn policy境界も残す。
+
+        再現条件の欠落やランダム序盤を比較policyとして記録する誤りを検出する。
+        """
+        # why: 後から序盤と比較区間を正しく分けて合法再生・分析できるようにするため。
+        self.assertIn(
+            "opening_random_plies", inspect.signature(cli.run_game).parameters
+        )
+        seed = 2026110801
+        q2 = MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2
+        baseline = MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA
+        events = []
+        search_calls = 0
+        original_search = game_search.search_move_detailed
+
+        def stop_after_opening(position, policy, rng, control):
+            nonlocal search_calls
+            search_calls += 1
+            if search_calls == 9:
+                raise EOFError
+            if policy is not MoveSelectionPolicy.RANDOM:
+                return SearchResult(
+                    SearchCompletion.COMPLETE, movegen.legal_moves(position)[0]
+                )
+            return original_search(position, policy, rng, control)
+
+        with patch.object(
+            game_search, "search_move_detailed", side_effect=stop_after_opening
+        ):
+            record = cli.run_game(
+                mode=cli.GameMode.COMPUTER_VS_COMPUTER,
+                move_selection_policies={Side.SENTE: q2, Side.GOTE: baseline},
+                clock_settings=CliClockSettings(600_000, 30_000),
+                time_config=self._time_config(),
+                now_ns=lambda: 0,
+                rng=random.Random(seed),
+                opening_random_plies=8,
+                event_sink=events.append,
+                log_metadata={"opening_seed": seed, "opening_random_plies": 8},
+                output_fn=lambda _: None,
+            )
+
+        start = next(event for event in events if event["event"] == "game_start")
+        turn_starts = [event for event in events if event["event"] == "turn_start"]
+        turn_results = [event for event in events if event["event"] == "turn_result"]
+        self.assertEqual(start["opening_seed"], seed)
+        self.assertEqual(start["opening_random_plies"], 8)
+        self.assertEqual(len(record.moves), 8)
+        self.assertEqual([event["ply"] for event in turn_starts[:8]], list(range(8)))
+        self.assertEqual(
+            [event["policy"] for event in turn_starts[:8]],
+            [MoveSelectionPolicy.RANDOM.name] * 8,
+        )
+        self.assertEqual(turn_starts[8]["ply"], 8)
+        self.assertEqual(turn_starts[8]["policy"], q2.name)
+        self.assertEqual([event["ply"] for event in turn_results], list(range(8)))
+        self.assertTrue(all(event["applied"] for event in turn_results))
 
     def test_timeout_boundary_is_logged_and_candidate_is_not_applied(self):
         """秒読み期限の一ns手前は着手し、等号では時間切れとして候補を棄却する。

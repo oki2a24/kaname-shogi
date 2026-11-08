@@ -28,6 +28,7 @@ from kaname_shogi.movegen import (
     MoveSelectionPolicy,
     SearchCompletion,
     SearchResult,
+    legal_moves,
 )
 from kaname_shogi.repetition import (
     RepetitionOutcome,
@@ -356,6 +357,36 @@ class ScriptedInput:
             return next(self._values)
         except StopIteration as error:
             raise EOFError from error
+
+
+def _play_cvc_to_ply(seed, policies, completed_plies):
+    """指定plyまでCVCを進め、次の探索開始時にEOFで記録を返す。"""
+    events = []
+    search_calls = 0
+    original_search = game_search.search_move_detailed
+
+    def search(position, policy, rng, control):
+        nonlocal search_calls
+        search_calls += 1
+        if search_calls > completed_plies:
+            raise EOFError
+        if policy is MoveSelectionPolicy.RANDOM:
+            return original_search(position, policy, rng, control)
+        return SearchResult(SearchCompletion.COMPLETE, legal_moves(position)[0])
+
+    with patch.object(game_search, "search_move_detailed", side_effect=search):
+        record = cli.run_game(
+            mode=cli.GameMode.COMPUTER_VS_COMPUTER,
+            move_selection_policies=policies,
+            clock_settings=_TEST_CLOCK_SETTINGS,
+            time_config=_TEST_TIME_CONFIG,
+            now_ns=lambda: 0,
+            rng=random.Random(seed),
+            event_sink=events.append,
+            opening_random_plies=8,
+            output_fn=lambda _: None,
+        )
+    return record, events
 
 
 class GameplayTests(unittest.TestCase):
@@ -898,6 +929,110 @@ class GameplayTests(unittest.TestCase):
 
         self.assertEqual(record_a.moves, record_b.moves)
         self.assertEqual(outputs_a, outputs_b)
+
+    def test_opening_policy_switches_after_eight_plies(self):
+        """CVCの最初の8 plyは両側RANDOM、その後は先後の選択方式へ戻る。
+
+        8手境界のずれ、片側だけのランダム序盤、実着手とイベント手数の不一致を検出する。
+        """
+        # why: 共通序盤の途中にq方式が混ざると比較条件と棋譜再現性が崩れるため。
+        self.assertIn(
+            "opening_random_plies", inspect.signature(cli.run_game).parameters
+        )
+        q2 = MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2
+        baseline = MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA
+
+        record, events = _play_cvc_to_ply(
+            2026110801, {Side.SENTE: q2, Side.GOTE: baseline}, 10
+        )
+
+        turn_starts = [event for event in events if event["event"] == "turn_start"]
+        turn_results = [event for event in events if event["event"] == "turn_result"]
+        self.assertEqual([event["ply"] for event in turn_starts[:10]], list(range(10)))
+        self.assertEqual(
+            [event["policy"] for event in turn_starts[:10]],
+            [MoveSelectionPolicy.RANDOM.name] * 8 + [q2.name, baseline.name],
+        )
+        self.assertEqual([event["ply"] for event in turn_results], list(range(10)))
+        self.assertTrue(all(event["applied"] for event in turn_results))
+        self.assertEqual(len(record.moves), 10)
+
+    def test_seeded_opening_is_same_across_swapped_policies(self):
+        """同seedの8手は方式の先後を入れ替えても一致し、別seedでは変わる。
+
+        seedが乱数列へ届かない、先後交換で乱数列を変える、seedを固定してしまう誤りを検出する。
+        """
+        # why: 方式間で同じ開幕を共有しつつ、10組が同一棋譜に偏るのを避けるため。
+        self.assertIn(
+            "opening_random_plies", inspect.signature(cli.run_game).parameters
+        )
+        q2 = MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2
+        baseline = MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA
+        first_policies = {Side.SENTE: q2, Side.GOTE: baseline}
+        swapped_policies = {Side.SENTE: baseline, Side.GOTE: q2}
+
+        first, first_events = _play_cvc_to_ply(2026110801, first_policies, 8)
+        swapped, swapped_events = _play_cvc_to_ply(2026110801, swapped_policies, 8)
+        other_seed, other_events = _play_cvc_to_ply(2026110802, first_policies, 8)
+
+        def opening_events(events):
+            return [
+                event
+                for event in events
+                if event["event"] == "turn_result" and event["ply"] < 8
+            ]
+
+        first_opening = opening_events(first_events)
+        swapped_opening = opening_events(swapped_events)
+        other_opening = opening_events(other_events)
+        self.assertEqual(len(first.moves), 8)
+        self.assertEqual(first.moves, swapped.moves)
+        self.assertEqual(
+            [event["candidate_move"] for event in first_opening],
+            [event["candidate_move"] for event in swapped_opening],
+        )
+        self.assertEqual(
+            next(
+                event["sfen_before"]
+                for event in first_events
+                if event["event"] == "turn_start" and event["ply"] == 8
+            ),
+            next(
+                event["sfen_before"]
+                for event in swapped_events
+                if event["event"] == "turn_start" and event["ply"] == 8
+            ),
+        )
+        self.assertNotEqual(
+            [event["candidate_move"] for event in first_opening],
+            [event["candidate_move"] for event in other_opening],
+        )
+
+    def test_rejects_invalid_opening_random_plies(self):
+        """共通序盤長はCVC用の非負整数に限る。
+
+        人間対局への序盤方針注入、負数・実数・真偽値を手数として受け入れる誤りを検出する。
+        """
+        # why: 呼び出し元の誤設定で意図しない人間対局や比較手数が始まるのを防ぐため。
+        self.assertIn(
+            "opening_random_plies", inspect.signature(cli.run_game).parameters
+        )
+        cases = (
+            (cli.GameMode.HUMAN_VS_COMPUTER, 1),
+            (cli.GameMode.COMPUTER_VS_COMPUTER, -1),
+            (cli.GameMode.COMPUTER_VS_COMPUTER, 1.5),
+            (cli.GameMode.COMPUTER_VS_COMPUTER, True),
+        )
+        for mode, opening_random_plies in cases:
+            with self.subTest(mode=mode, opening_random_plies=opening_random_plies):
+                with self.assertRaises(ValueError):
+                    cli.run_game(
+                        mode=mode,
+                        opening_random_plies=opening_random_plies,
+                        clock_settings=_TEST_CLOCK_SETTINGS,
+                        time_config=_TEST_TIME_CONFIG,
+                        output_fn=lambda _: None,
+                    )
 
     def test_explicit_human_vs_computer_matches_default_mode(self):
         """明示した人間対コンピュータは既定値と棋譜・表示が同じになる。"""

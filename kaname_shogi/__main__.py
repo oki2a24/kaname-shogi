@@ -1,6 +1,7 @@
 """python3 -m kaname_shogiで実行するCLIの入口。"""
 
 import argparse
+import random
 import sys
 from pathlib import Path
 
@@ -25,6 +26,11 @@ def _make_parser() -> argparse.ArgumentParser:
         type=Path,
         help="CVC一局のJSON Lines分析ログを新規作成する保存先",
     )
+    parser.add_argument(
+        "--opening-seed",
+        type=int,
+        help="CVCの共通8手序盤を再現するseed（--game-log必須）",
+    )
     return parser
 
 
@@ -43,12 +49,26 @@ def main(argv: list[str] | None = None) -> int:
         終了コード1を返す。引数不正はargparseの2。EOFまたはCtrl-Cでは終了メッセージを表示する。
 
     対局形式と一手選択方針の責務を分け、選んだ方針を対局開始後に切り替えない。
+    --opening-seed指定時はログ付きCVCに限定し、先後両側がRANDOMで指す8手序盤を
+    固定seedとともにrun_gameとgame_startへ渡す。
     人間対人間にはコンピュータ設定とJSON読込が不要なため行わない。設定読込の失敗を
     実行時の探索・時計故障と混同しないよう、読込操作だけを狭い例外境界で扱う。
     """
     arguments = _make_parser().parse_args(argv)
     try:
         mode = choose_game_mode()
+        if (
+            arguments.opening_seed is not None
+            and mode is not GameMode.COMPUTER_VS_COMPUTER
+        ):
+            print(
+                "--opening-seedはコンピュータ同士の対局でのみ使えます。",
+                file=sys.stderr,
+            )
+            return 1
+        if arguments.opening_seed is not None and arguments.game_log is None:
+            print("--opening-seedには--game-logが必要です。", file=sys.stderr)
+            return 1
         if arguments.game_log is not None and mode is not GameMode.COMPUTER_VS_COMPUTER:
             print("--game-logはコンピュータ同士の対局でのみ使えます。", file=sys.stderr)
             return 1
@@ -94,6 +114,13 @@ def main(argv: list[str] | None = None) -> int:
                 "clock_settings": clock_settings,
                 "time_config": time_config,
             }
+            if arguments.opening_seed is not None:
+                run_arguments.update(
+                    {
+                        "rng": random.Random(arguments.opening_seed),
+                        "opening_random_plies": 8,
+                    }
+                )
             if arguments.game_log is None:
                 run_game(**run_arguments)
             else:
@@ -104,6 +131,13 @@ def main(argv: list[str] | None = None) -> int:
                     },
                     "provenance": collect_provenance(),
                 }
+                if arguments.opening_seed is not None:
+                    metadata.update(
+                        {
+                            "opening_seed": arguments.opening_seed,
+                            "opening_random_plies": 8,
+                        }
+                    )
                 try:
                     with GameLog(arguments.game_log) as game_log:
                         run_game(

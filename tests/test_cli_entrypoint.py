@@ -6,6 +6,7 @@ import unittest
 from fractions import Fraction
 from io import StringIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import call, patch
 
 from kaname_shogi import __main__ as entrypoint
@@ -17,6 +18,127 @@ from kaname_shogi.time_management import TimeManagementConfig
 
 
 class CliEntrypointTests(unittest.TestCase):
+    def test_opening_seed_is_restricted_to_cvc_and_forwarded(self):
+        """seed付き序盤はログありCVCだけで再現条件と一緒にrun_gameへ渡す。
+
+        非CVC・ログなし・不正seedの開始、seed乱数器や8手metadataの伝播漏れを検出する。
+        """
+        # why: 序盤再現条件のない対局を誤って開始したり、後から再現できなくなるのを防ぐため。
+        parser_options = {
+            option
+            for action in entrypoint._make_parser()._actions
+            for option in action.option_strings
+        }
+        self.assertIn("--opening-seed", parser_options)
+
+        with patch.object(entrypoint, "choose_game_mode") as choose_mode:
+            with self.assertRaises(SystemExit) as raised:
+                entrypoint.main(["--opening-seed", "not-an-integer"])
+        self.assertEqual(raised.exception.code, 2)
+        choose_mode.assert_not_called()
+
+        for mode in (
+            GameMode.HUMAN_VS_HUMAN,
+            GameMode.HUMAN_VS_COMPUTER,
+            GameMode.COMPUTER_VS_COMPUTER,
+        ):
+            with self.subTest(mode=mode):
+                stderr = StringIO()
+                with (
+                    patch.object(entrypoint, "choose_game_mode", return_value=mode),
+                    patch.object(
+                        entrypoint, "choose_move_selection_policy", create=True
+                    ) as choose_policy,
+                    patch.object(
+                        entrypoint, "choose_clock_settings", create=True
+                    ) as choose_clock,
+                    patch.object(
+                        entrypoint, "load_time_management_config", create=True
+                    ) as load_config,
+                    patch.object(entrypoint, "run_game") as run_game,
+                    patch.object(sys, "stderr", stderr),
+                ):
+                    result = entrypoint.main(["--opening-seed", "2026110801"])
+
+                self.assertEqual(result, 1)
+                self.assertIn("--opening-seed", stderr.getvalue())
+                choose_policy.assert_not_called()
+                choose_clock.assert_not_called()
+                load_config.assert_not_called()
+                run_game.assert_not_called()
+
+        seed = 2026110801
+        rng = object()
+        settings = CliClockSettings(600_000, 30_000)
+        config = TimeManagementConfig(20, Fraction(2), Fraction(3, 4), 2000)
+        policies = {
+            Side.SENTE: MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2,
+            Side.GOTE: MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4,
+        }
+        with TemporaryDirectory() as temporary_directory:
+            log_path = Path(temporary_directory) / "seeded-game.jsonl"
+            with (
+                patch.object(
+                    entrypoint,
+                    "choose_game_mode",
+                    return_value=GameMode.COMPUTER_VS_COMPUTER,
+                ),
+                patch.object(
+                    entrypoint,
+                    "choose_move_selection_policy",
+                    create=True,
+                    side_effect=lambda *, side: policies[side],
+                ) as choose_policy,
+                patch.object(
+                    entrypoint,
+                    "choose_clock_settings",
+                    create=True,
+                    return_value=settings,
+                ),
+                patch.object(
+                    entrypoint,
+                    "load_time_management_config",
+                    create=True,
+                    return_value=config,
+                ),
+                patch.object(entrypoint.random, "Random", return_value=rng) as make_rng,
+                patch.object(
+                    entrypoint,
+                    "collect_provenance",
+                    return_value={"git_head": "fixture"},
+                ),
+                patch.object(entrypoint, "run_game") as run_game,
+                patch("builtins.print"),
+            ):
+                result = entrypoint.main(
+                    ["--opening-seed", str(seed), "--game-log", str(log_path)]
+                )
+
+            self.assertEqual(result, 0)
+            self.assertEqual(
+                choose_policy.call_args_list,
+                [call(side=Side.SENTE), call(side=Side.GOTE)],
+            )
+            make_rng.assert_called_once_with(seed)
+            run_game.assert_called_once()
+            run_arguments = run_game.call_args.kwargs
+            self.assertIs(run_arguments["rng"], rng)
+            self.assertEqual(run_arguments["opening_random_plies"], 8)
+            self.assertEqual(
+                run_arguments["log_metadata"],
+                {
+                    "policies": {
+                        "sente": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2.name,
+                        "gote": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4.name,
+                    },
+                    "provenance": {"git_head": "fixture"},
+                    "opening_seed": seed,
+                    "opening_random_plies": 8,
+                },
+            )
+            self.assertTrue(callable(run_arguments["event_sink"]))
+            self.assertTrue(log_path.exists())
+
     def test_main_prompts_and_loads_config_only_for_computer(self):
         """mainは対局形式ごとに必要側だけを選び設定を対局へ渡す。
 

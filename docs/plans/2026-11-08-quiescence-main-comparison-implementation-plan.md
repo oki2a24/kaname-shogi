@@ -1,6 +1,6 @@
 # 静止探索の本比較とShogiHome確認 実装計画
 
-> **状態:** 2026-11-08、本人が本設計と本実装計画を明示承認。コード・テストの実装を開始する。40局CVC比較・ShogiHome操作はこの承認に含まず、実施段階の別承認を待つ。main統合・pushも未承認。
+> **状態:** 2026-11-08、本人が本設計と本実装計画を明示承認。Task 1・2の実装と単独検証は完了し、Task 3の最終レビュー・記録中。40局CVC比較・ShogiHome操作はこの承認に含まず、実施段階の別承認を待つ。main統合・pushも未承認。
 >
 > **AIエージェントへの指示:** REQUIRED SUB-SKILL: この計画を実行するにはexecuting-plansスキルを使用する。承認前はコード・テストを変更せず、CVC・ShogiHomeの比較も実行しない。
 
@@ -37,6 +37,7 @@
 | USI表示値と探索policyが一致する | q2・q4それぞれでoption応答と最初のgoを確認 | 値の逆転、option未通知、既定Randomの変更 | 既存のUSI大小文字・未知値・局内固定テスト | ShogiHomeの全版でのUI表示 |
 | 共通序盤の長さ・乱数が再現可能 | ply 0〜7、ply 8境界、同seedの先後入替、異seed | 切替境界の1手ずれ、片側のみRandom、seed無視 | 既存の先後別policy・CVCイベント・時計テスト | 10 seed以外の全seed値、別Python実装 |
 | seed付き起動はCVCに限る | CVC成功、HVC/HVHで開始前拒否、seedなし互換 | 不正モードでの設定適用、既存起動の変更 | 既存のモード別引数・ログ拒否テスト | 対応外の将来CLIオプション組合せ |
+| 共通序盤の手数指定を検証する | 非負整数、負数、実数、真偽値、人間対コンピュータ | 負数・実数・boolや人間対局への注入 | 既存の対局開始前設定検査 | Python外部API以外の型変換経路 |
 | ログから序盤と評価手を分離できる | game_startのseed/序盤長、turnイベントのpolicy/ply | 解析区間の誤分類、手番・方式の取り違え | 既存のJSONL flush・終局・時計ログテスト | 強制電源断時の永続保証（今回保証しない） |
 
 主要テストの想定assertion例:
@@ -96,24 +97,25 @@ USI文字列AlphaBeta4Q2はFOUR_PLY_ALPHA_BETA_Q2、AlphaBeta4Q4はFOUR_PLY_ALPH
 
 cli.run_gameへkeyword-only引数opening_random_plies: int = 0を追加する。0は既存動作、正値はCVCだけに許し、現在plyが指定数未満の両側の探索方針をRANDOMにする。__main__.mainは--opening-seed INTがある場合だけrandom.Random(INT)を注入し、8 pliesを指定してgame_startへseedとopening_random_plies=8を追加する。
 
-- [ ] tests/test_cli.pyへtest_opening_policy_switches_after_eight_pliesを追加する。日本語why:コメントを置き、ply 0〜7は両側RANDOM、ply 8から側ごとの選択policyとなることをturn_start/turn_resultのpolicy・plyと実着手でassertする。
-- [ ] tests/test_cli.pyへtest_seeded_opening_is_same_across_swapped_policiesを追加する。日本語why:コメントを置き、同seed・逆先後で最初の8手とply 8局面が一致し、異なるseedの固定fixtureでは序盤が異なることをassertする。
-- [ ] tests/test_cli_entrypoint.pyへtest_opening_seed_is_restricted_to_cvc_and_forwardedを追加する。日本語why:コメントを置き、seedがrngとrun_gameへ渡ること、CVC以外・--game-logなし・不正seedでは対局前に拒否すること、seedなし呼出しが変わらないことをassertする。
-- [ ] tests/test_cli_game_log.pyへtest_opening_seed_metadata_and_policy_sequence_are_loggedを追加する。日本語why:コメントを置き、game_startのseed/8 plies、turnイベントのRandom序盤から比較policyへの切替をassertする。既存ファイル保護とログ故障の経路も維持する。
-- [ ] 対象テストを実行し、未対応動作・policy境界・seed比較・metadataのassertion Redを確認する。読み込み失敗は失敗証拠にしない。
-- [ ] cli.run_gameにCVC限定・非負整数の検証を追加し、ply境界でRANDOMからスナップショット済みの選択policyへ切り替える。時計・合法手適用・終局処理は共通経路を使う。公開メソッドのdocstringを日本語で更新する。
-- [ ] __main__.mainへ--opening-seed INTを追加し、seed指定時にCVCかつ--game-log指定であることを対局開始前に検証して、random.Random(seed)・8 plies・game_start metadataへ伝える。
-- [ ] 対応テストを再実行し、policy境界・同seed序盤・モード拒否・ログmetadataのGreenを確認する。
-- [ ] 境界を7/9へ動かす、後手だけRandomにする、seedを無視する、game_startからseedを除く変異が意図したassertionで失敗することを隔離コピーで確認する。
-- [ ] READMEへseed付きCVC実行を追記する。seedなしの通常CLIは従来の平手開始・一局固定policyを保つ。
+- [x] tests/test_cli.pyへtest_opening_policy_switches_after_eight_pliesを追加する。日本語why:コメントを置き、ply 0〜7は両側RANDOM、ply 8から側ごとの選択policyとなることをturn_start/turn_resultのpolicy・plyと実着手でassertする。
+- [x] tests/test_cli.pyへtest_seeded_opening_is_same_across_swapped_policiesを追加する。日本語why:コメントを置き、同seed・逆先後で最初の8手とply 8局面が一致し、異なるseedの固定fixtureでは序盤が異なることをassertする。
+- [x] tests/test_cli.pyへtest_rejects_invalid_opening_random_pliesを追加する。日本語why:コメントを置き、負数・実数・真偽値とCVC以外の正値指定を対局開始前に拒否することをassertする。
+- [x] tests/test_cli_entrypoint.pyへtest_opening_seed_is_restricted_to_cvc_and_forwardedを追加する。日本語why:コメントを置き、seedがrngとrun_gameへ渡ること、CVC以外・--game-logなし・不正seedでは対局前に拒否すること、seedなし呼出しが変わらないことをassertする。
+- [x] tests/test_cli_game_log.pyへtest_opening_seed_metadata_and_policy_sequence_are_loggedを追加する。日本語why:コメントを置き、game_startのseed/8 plies、turnイベントのRandom序盤から比較policyへの切替をassertする。既存ファイル保護とログ故障の経路も維持する。
+- [x] 対象テストを実行し、未対応動作・policy境界・seed比較・metadataのassertion Redを確認する。読み込み失敗は失敗証拠にしない。
+- [x] cli.run_gameにCVC限定・非負整数の検証を追加し、ply境界でRANDOMからスナップショット済みの選択policyへ切り替える。時計・合法手適用・終局処理は共通経路を使う。公開メソッドのdocstringを日本語で更新する。
+- [x] __main__.mainへ--opening-seed INTを追加し、seed指定時にCVCかつ--game-log指定であることを対局開始前に検証して、random.Random(seed)・8 plies・game_start metadataへ伝える。
+- [x] 対応テストを再実行し、policy境界・同seed序盤・モード拒否・ログmetadataのGreenを確認する。
+- [x] 境界を7/9へ動かす、後手だけRandomにする、seedを無視する、game_startからseedを除く変異が意図したassertionで失敗することを隔離コピーで確認する。
+- [x] READMEへseed付きCVC実行を追記する。seedなしの通常CLIは従来の平手開始・一局固定policyを保つ。
 - [ ] ステージ対象を明示し、Conventional Commit形式で実装をコミットする。コミット本文には同一棋譜の過剰反復を避ける理由とseed再現性を日本語で記す。
 
 ## タスク 3: 実装後の検証と記録
 
-- [ ] import変更時は.venv/bin/ruff check --select I --fix .を実行して差分確認し、続けて.venv/bin/ruff format .、.venv/bin/ruff check .、git diff --checkを実行する。
-- [ ] 対応する単独unittestを実行後、通常の全体検証python3 scripts/run_tests_parallel.pyを実行する。
-- [ ] 正の秒読みを使う短い実プロセスCVCで、共通Random序盤、切替後のq policy、seed付きJSONL、合法な実着手を確認する。これは40局比較の代用ではない。
-- [ ] 一局ログを合法再生し、同seed序盤一致、時計式、着手・終局行の対応を確認する。
+- [x] import変更時は.venv/bin/ruff check --select I --fix .を実行して差分確認し、続けて.venv/bin/ruff format .、.venv/bin/ruff check .、git diff --checkを実行する。
+- [x] 対応する単独unittestを実行後、通常の全体検証python3 scripts/run_tests_parallel.pyを実行する。
+- [x] 正の秒読みを使う短い実プロセスCVCで、共通Random序盤、切替後のq policy、seed付きJSONL、合法な実着手を確認する。これは40局比較の代用ではない。
+- [x] 一局ログを合法再生し、同seed序盤一致、時計式、着手・終局行の対応を確認する。
 - [ ] Refactor要否を判断し、変更の有無にかかわらず独立コードレビューを行う。Critical/Importantを直した場合は対応テスト・全体検証・レビューを再実施する。レビューでは契約、代表ケース、検出対象、既存テストの補完、未検証事項を記す。
 - [ ] 学習記録・設計・README・知識・再開案内・索引を実績に合わせて更新する。main統合・pushはしない。
 - [ ] 記録を確認後、必要な実装・検証記録だけをConventional Commit形式でコミットする。コミット本文は日本語とする。
@@ -137,7 +139,7 @@ cli.run_gameへkeyword-only引数opening_random_plies: int = 0を追加する。
 ## 未検証・未承認
 
 - Task 1のUSI接続は実装済み。未対応option・誤写像のRedを確認し、64件/3モジュールと全1,175件/97モジュールが成功。Ruff、差分検査、二種類の変異確認も完了。独立レビューはTask 3で行う。
-- Task 2の共通8手序盤とseed付きJSONL、Task 3の実プロセスCVC・合法再生・全体記録は未実施。
+- Task 2の共通8手序盤とseed付きJSONL、Task 3の実プロセスCVC・合法再生・全体検証は実施済み。独立レビューと実施記録の確定は進行中。
 - 40局のseed開幕・対局成績・時計消費は未測定。約6時間半は予備4局の平均に基づく単純換算。
 - ShogiHomeの現在画面・設定値・登録パス・USIログ・q2/q4実起動は未確認。
 - main統合・push・大テーマ全体の完了は未承認。

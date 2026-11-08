@@ -830,6 +830,7 @@ def run_game(
     now_ns: Callable[[], int] = time.monotonic_ns,
     event_sink: Callable[[dict[str, object]], None] | None = None,
     log_metadata: Mapping[str, object] | None = None,
+    opening_random_plies: int = 0,
 ) -> GameRecord:
     """初期局面から、modeが決める担当で対局を進める。
 
@@ -852,6 +853,8 @@ def run_game(
         now_ns: コンピュータ手の開始・返却時刻を読む同じ単調時計。テストで注入できる。
         event_sink: 任意の対局イベント保存操作。CVCのみ対応し、探索時計外で呼ぶ。
         log_metadata: game_startに追加する時計設定・予算・来歴の値。
+        opening_random_plies: CVCの開始から両側がRANDOMで指す共通序盤のply数。
+            省略時の0は既存の一局固定方針を保ち、正値はCVCに限る。
 
     戻り値:
         詰み、投了、時間切れ、応答抑制、千日手、EOFまたはCtrl-Cで終了した時点の`GameRecord`。
@@ -882,11 +885,17 @@ def run_game(
         入力・自動手の担当はmodeという境界を分ける。
         `load` 成功後は読込局面の `side_to_move` と `mode` に従って、次の人間入力または
         コンピュータ手へ進む。標準のinputとprintは差し替え可能である。
+        opening_random_pliesはboolでない非負整数とし、正値はCVCだけに許す。不正値は
+        時計・局面表示・探索を始める前にValueErrorで拒否する。
     """
     if (
         event_sink is not None or log_metadata is not None
     ) and mode is not GameMode.COMPUTER_VS_COMPUTER:
         raise ValueError("分析ログはコンピュータ同士の対局だけに対応します")
+    if type(opening_random_plies) is not int or opening_random_plies < 0:
+        raise ValueError("共通序盤の手数は0以上の整数で指定してください")
+    if opening_random_plies > 0 and mode is not GameMode.COMPUTER_VS_COMPUTER:
+        raise ValueError("共通序盤はコンピュータ同士の対局だけに指定できます")
     game_policies = _snapshot_move_selection_policies(mode, move_selection_policies)
     if rng is None:
         rng = random.Random()
@@ -1009,16 +1018,19 @@ def run_game(
             else:
                 if clock is None or time_config is None:
                     raise ValueError("コンピュータ対局の時計設定がありません")
+                selected_policy = (
+                    game_policies[position.side_to_move]
+                    if game_policies is not None
+                    else move_selection_policy
+                )
+                if len(record.moves) < opening_random_plies:
+                    selected_policy = MoveSelectionPolicy.RANDOM
                 clock, should_continue = _run_computer_turn(
                     record,
                     repetition_tracker,
                     rng,
                     output_fn,
-                    (
-                        game_policies[position.side_to_move]
-                        if game_policies is not None
-                        else move_selection_policy
-                    ),
+                    selected_policy,
                     clock,
                     time_config,
                     now_ns,
