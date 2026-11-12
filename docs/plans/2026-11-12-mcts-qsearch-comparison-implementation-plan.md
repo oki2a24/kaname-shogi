@@ -1,5 +1,7 @@
 # MCTSと静止探索の比較CLI実装計画
 
+状態：Task 1・2を実装・検証済み。Task 3の必要ファイル範囲を成果物readerまで広げた改訂案は本人承認待ち。承認前にTask 3のコード・テスト変更へ進まない。
+
 > **AIエージェントへの指示:** REQUIRED SUB-SKILL: この計画を実行するには `executing-plans` スキルを使う。
 
 **目標:** MCTS単独と静止探索併用を、同じ一手予算の比較対局で検証できるようにする。
@@ -70,12 +72,20 @@
 ## タスク 3 比較CLIと成果物
 
 **ファイル:**
-- 変更: `kaname_shogi/comparison.py`, `kaname_shogi/compare_games.py`
+- 変更: `kaname_shogi/movegen.py`, `kaname_shogi/comparison.py`, `kaname_shogi/comparison_io.py`, `kaname_shogi/comparison_result_io.py`, `kaname_shogi/compare_games.py`
 - テスト: `tests/test_mcts_comparison.py`
+
+既存実装の責務を確認した結果、当初記載の`comparison.py`・`compare_games.py`だけでは、時間予算をCLI入力・再開条件へ保存できず、MCTSの計測値も成果物の厳密readerで復元できない。そのため、比較専用policyの定義、CLI/conditions/game書出し、既存成果物の再生readerもこのTaskへ含める。通常CLI・USIの選択肢には追加しない。既存方式のJSONと動作は維持し、MCTS方式には識別可能な新しい成果物形式を使って旧形式の読込も維持する。
 
 **インターフェース:**
 - 消費: タスク1のMCTS結果とタスク2の再評価結果、既存の `ComparisonConfig`, `ScheduledGame`, `GameResult`, 出力・再開形式。
-- 生産: 既存比較CLIからseed・先後・一手時間・方式を固定して二方式の対局を実行し、既存の成果物パイプラインで再読込可能な比較結果。
+- 生産: 既存比較CLIからseed・先後・一手時間・方式を固定して二方式の対局を実行し、MCTS完了試行数・256手打ち切り数・静止探索の開始/完了/切替を一手ごとに保存して再読込できる比較結果。
+
+**追加条件と記録:**
+- `mcts`と`mcts-quiescence`の二方式だけを比較対象とし、`--move-time-ms`は正の整数で必須とする。既存方式へ時間制御を追加せず、MCTSと既存方式の混在は拒否する。
+- MCTS単独は一手予算全体を使う。併用方式は同じ時計原点からMCTSを90%、静止探索を残り10%まで動かす。MCTS上限は`max(1, floor(予算ms × 0.9))`、静止探索の絶対上限は総一手予算とする。1msなどでは整数丸めにより静止探索へ残る時間が0msになり得る。
+- 時間予算は新しいconditions v4/v5へ保存して再開条件に含める。v4は逐次、v5はprocess-pool条件で、scalar seedとseed-listのどちらも保持できる。readerは既存v1〜v3を従来どおり受理し、v4/v5では時間予算を復元・照合する。`game`成果物はMCTS統計を追加したv2で保存し、readerは既存v1と新v2の双方を受理する。統計summaryの形式は変えず、各成功手のMCTS統計を局別記録から確認できるようにする。
+- `tests/test_mcts_comparison.py` で正の予算・方式制約、同一時計原点と90%/全体上限、先後交換、別予算での再開拒否、MCTS統計の成果物round trip、既存方式との形式互換を確認する。完了後に最大2局・短い一手予算のCLI smoke実行と既存readerでの再読込を行う。
 
 - [ ] **RED:** `test_mcts_modes_require_positive_budget`, `test_modes_share_same_start_time_and_total_budget`, `test_mcts_game_round_trips_through_existing_artifact` で入力境界・90％/100％時計原点・成果物保存再生を検証する。方式間の先後交代、異なる予算条件での再開拒否、既存方式の互換性にも独立したケースを置き、日本語docstringと`why:`コメントを付ける。
 - [ ] **RED確認:** `.venv/bin/python -m unittest tests.test_mcts_comparison -v` で仕様に対する失敗を確認する。
