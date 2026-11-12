@@ -61,11 +61,11 @@
 - 生産: `choose_with_quiescence(position: Position, result: MctsResult, control: SearchControl) -> MctsQuiescenceResult`。
 - `MctsQuiescenceResult` は採用手、開始状態、切替有無、静止探索の完了状態を保持する。
 
-- [ ] **RED:** `test_requires_twenty_visits_for_both_moves`, `test_accepts_win_rate_gap_at_two_points`, `test_keeps_first_move_when_quiescence_is_incomplete`, `test_switches_only_when_second_move_gains_one_pawn` の4ケースで、20回・2ポイント・未完了復帰・歩1枚境界を独立して検証する。各テストに日本語docstringと`why:` コメントを付ける。
-- [ ] **RED確認:** `.venv/bin/python -m unittest tests.test_mcts_quiescence -v` で仕様に対する失敗を確認する。
-- [ ] **GREEN:** 既存静止探索を開始側視点、候補手直後の局面、最大2手、同一の静止探索期限で呼び出し、片方未完了ならMCTS順位へ戻す。
-- [ ] **GREEN確認:** `.venv/bin/python -m unittest tests.test_mcts_quiescence -v` が全件PASSする。
-- [ ] **コミット:** `feat: MCTS候補を静止探索で再評価` としてテスト・実装をコミットする。本文に、片方だけの評価で選択が変わらないよう完了した二候補を比較する理由を記す。
+- [x] **RED:** `test_requires_twenty_visits_for_both_moves`, `test_accepts_win_rate_gap_at_two_points`, `test_keeps_first_move_when_quiescence_is_incomplete`, `test_switches_only_when_second_move_gains_one_pawn` の4ケースで、20回・2ポイント・未完了復帰・歩1枚境界を独立して検証する。各テストに日本語docstringと`why:` コメントを付ける。追加で実静止探索の候補局面接続も検証した。
+- [x] **RED確認:** `.venv/bin/python -m unittest tests.test_mcts_quiescence -v` で、連携モジュール未実装を理由に4ケースの失敗を確認した。
+- [x] **GREEN:** 既存静止探索を開始側視点、候補手直後の局面、最大2手、共有する静止探索期限で呼び出し、片方未完了ならMCTS順位へ戻す。
+- [x] **GREEN確認:** 専用5件、`tests.test_search_quiescence` 17件、`unittest discover -s tests -p 'test_search_quiescence_boundary.py'` 19件がPASSした。Ruff全体検査も成功した。
+- [x] **コミット:** `feat: MCTS候補を静止探索で再評価` としてテスト・実装・実施記録をコミットする。本文に、片方だけの評価で選択が変わらないよう完了した二候補を比較する理由を記す。
 
 ## タスク 3 比較CLIと成果物
 
