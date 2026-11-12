@@ -2,9 +2,9 @@
 
 ## 現在地（2026-11-12、MCTS論文全体を学び、承認済み計画を実装中）
 
-佐藤・高橋「モンテカルロ木探索によるコンピュータ将棋」（2008年版）の全体学習と理解確認を終え、現行q2/q4との接続としてMCTS単独と静止探索併用を同じ一手時間で比較する案を本人が承認した。設計書と実装計画も明示承認済みで、Task 1から実装中。長時間比較条件と実行は別途未承認であり、通常CLI・USIへの接続も今回の実装対象外。学習回答、設計合意、結果と未確認事項は[学習記録](learning/mcts-qsearch-comparison.md)、[設計](plans/2026-11-12-mcts-qsearch-comparison-design.md)、[実装計画](plans/2026-11-12-mcts-qsearch-comparison-implementation-plan.md)を参照。
+佐藤・高橋「モンテカルロ木探索によるコンピュータ将棋」（2008年版）の全体学習と理解確認を終え、現行q2/q4との接続としてMCTS単独と静止探索併用を同じ一手時間で比較する案を本人が承認した。設計書と実装計画も明示承認済み。Task 1のMCTS単独探索を実装・検証し、次はTask 2の静止探索接続へ進む。長時間比較条件と実行は別途未承認であり、通常CLI・USIへの接続も今回の実装対象外。学習回答、設計合意、結果と未確認事項は[学習記録](learning/mcts-qsearch-comparison.md)、[設計](plans/2026-11-12-mcts-qsearch-comparison-design.md)、[実装計画](plans/2026-11-12-mcts-qsearch-comparison-implementation-plan.md)を参照。
 
-作業場所は `/Users/oki2a24/kaname-shogi`、ブランチは `codex/mcts-qsearch-comparison`。開始時HEADは`e9b7d398`、`origin/main`は`5b770af2`。既存の未追跡比較データと保全物は保持し、pushしていない。進捗とコミット後の現在値は本節とGit状態を更新して照合する。
+作業場所は `/Users/oki2a24/kaname-shogi`、ブランチは `codex/mcts-qsearch-comparison`。開始時HEADは`e9b7d398`、`origin/main`は`5b770af2`。学習記録・設計・計画文書を `4c47031e` でコミットした。Task 1の実装と検証を記録し、Task 2へ進む。既存の未追跡比較データと保全物は保持し、pushしていない。現在のHEADと未追跡物は再開時にGit状態と照合する。
 
 「コンピュータ将棋における大局観の実現を目指して」全体の学習は未完了の帰還目標。q2/q4の追加成績評価は補助、旧「成りに近づく進行度」は任意の帰還案として保持する。[ロードマップ](next-topics.md)を参照。
 

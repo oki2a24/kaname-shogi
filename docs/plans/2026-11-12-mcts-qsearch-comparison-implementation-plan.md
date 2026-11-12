@@ -44,11 +44,11 @@
 - 生産: `search_mcts(record: GameRecord, candidates: tuple[Move, ...], rng: random.Random, control: SearchControl) -> MctsResult`。
 - `MctsResult` は選択手、中断状態、順位付き根手統計、終局理由別完了プレイアウト数を保持する。根手統計は手・訪問数・得点合計を持つ。得点は勝ち2、引き分け0.5、負け0を整数倍した0/1/2点で蓄積し、平均値は訪問数で正規化する。
 
-- [ ] **RED:** `tests/test_mcts.py` に英語名・日本語docstring・`why:` コメントを持つテストを追加する。`test_returns_first_legal_move_when_stopped_before_playout` は期限切れ前の合法予備手を、`test_records_repetition_from_actual_game_history` は実戦履歴と仮着手の連結を、`test_inverts_reward_for_opponent_turn` は手番視点の反転を、`test_discards_incomplete_playout_on_stop` は途中停止時の未加算をそれぞれ検証する。加えて各反復結果の勝敗、通常千日手、片側連続王手負け、双方連続王手の未裁定、256手上限とその時点の終局優先、候補順の安定性を別テストで確認する。
-- [ ] **RED確認:** `.venv/bin/python -m unittest tests.test_mcts -v` を実行し、機能未実装による意図した失敗を確認する。
-- [ ] **GREEN:** `kaname_shogi/search/mcts.py` に上記インターフェースを実装する。各反復の局面履歴と反復判定器を分離し、UCT式は論文の式 (1) と係数1.0、プレイアウトの手選択は合法手一様抽選とする。通常停止では完了済み統計を返し、SUPPRESSでは選択手を返さない。
-- [ ] **GREEN確認:** `.venv/bin/python -m unittest tests.test_mcts -v` が全件PASSする。
-- [ ] **コミット:** 差分・ステージ内容を確認し、`feat: MCTS探索で合法な一手を選択` としてテスト・実装をコミットする。本文に、探索中の仮局面と実戦の棋譜を分離し結果の逆伝播を検証する理由を日本語で記す。
+- [x] **RED:** `tests/test_mcts.py` に英語名・日本語docstring・`why:` コメントを持つテストを追加した。実装前に書いた8テストは期限切れ時の合法予備手、実戦履歴から続く反復、根側視点への勝敗逆伝播、途中停止の未加算、通常千日手・片側連続王手負け・双方連続王手の未裁定、256手上限と詰み優先を確認した。初回GREEN後、SUPPRESS境界、UCT相手番、根統計順位の3ケースを追加した。
+- [x] **RED確認:** `.venv/bin/python -m unittest tests.test_mcts -v` で、MCTSモジュール未実装を理由とする初期8テストの失敗を確認した。追加3ケースのうちUCT相手番と根順位は誤実装注入で期待アサーションが失敗し、SUPPRESS境界は通常GREENで確認した。
+- [x] **GREEN:** `kaname_shogi/search/mcts.py` に実戦棋譜から再構成する反復履歴、UCT係数1.0、候補順の枝展開、一様ランダムの合法手プレイアウト、完了試行だけの逆伝播、STOP時の予備手、SUPPRESS時の無応答を実装した。
+- [x] **GREEN確認:** `.venv/bin/python -m unittest tests.test_mcts -v` が11件成功。Ruffのimport整理・整形・全体検査、`python3 scripts/run_tests_parallel.py`（1,192件・98モジュール・21.858秒）も成功した。
+- [x] **コミット:** 差分・ステージ内容を確認し、`feat: MCTS探索で合法な一手を選択` としてテスト・実装・実施記録をコミットする。本文に、探索中の仮局面と実戦の棋譜を分離し結果の逆伝播を検証する理由を日本語で記す。
 
 ## タスク 2 上位2手の静止探索
 
