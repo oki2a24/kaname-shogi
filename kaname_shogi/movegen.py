@@ -50,6 +50,8 @@ class MoveSelectionPolicy(Enum):
     MATERIAL_PIECE_THREAT_V0 = auto()
     MATERIAL_PIECE_THREAT_V1 = auto()
     MATERIAL_PIECE_THREAT_VALUE_V1 = auto()
+    MCTS = auto()
+    MCTS_QUIESCENCE = auto()
 
 
 _DROP_PIECE_TYPES = (

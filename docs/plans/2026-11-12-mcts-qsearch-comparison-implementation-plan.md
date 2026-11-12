@@ -1,6 +1,6 @@
 # MCTSと静止探索の比較CLI実装計画
 
-状態：Task 1・2を実装・検証済み。Task 3の必要ファイル範囲を成果物readerまで広げた改訂案は本人承認待ち。承認前にTask 3のコード・テスト変更へ進まない。
+状態：Task 1・2・3を実装・検証済み。Task 3の必要ファイル範囲を成果物readerまで広げた改訂案は、本人が2026-11-13に明示承認。Task 3の最終ブランチレビューを記録後、長時間比較の条件・実行案を別途提示する。
 
 > **AIエージェントへの指示:** REQUIRED SUB-SKILL: この計画を実行するには `executing-plans` スキルを使う。
 
@@ -32,8 +32,8 @@
 ## 共通の実装と検証手順
 
 - [x] `/Users/oki2a24/kaname-shogi` 内の `codex/mcts-qsearch-comparison` で開始。Ruff 0.16.10、Python 3.15.2、Gitフック `.githooks` を確認し、[テスト設計ガイド](../knowledge/test-coverage-review.md)を読んだ。
-- [ ] 各タスクで、対象の振る舞いが失敗することを確認してから最小実装を行う。関連テストの成功、Refactor要否、独立レビューを確認する。重大な指摘を解消して再検証・再レビューし、日本語の理由を含むコミットを作る。
-- [ ] 全体でRuffのimport整理・整形・検査、差分確認、`python3 scripts/run_tests_parallel.py`、固定局面の短い比較CLI操作と成果物の再読込を行う。学習記録に実測とレビュー結果を残す。長時間比較の条件と実行、mainへの取り込みはそれぞれ別途承認を得る。
+- [ ] 各タスクで、対象の振る舞いが失敗することを確認してから最小実装を行う。関連テストの成功、Refactor要否、独立レビューを確認する。重大な指摘を解消して再検証し、日本語の理由を含むコミットを作る。Task 3の最終ブランチレビューを記録後に完了とする。
+- [x] 全体でRuffのimport整理・整形・検査、差分確認、`python3 scripts/run_tests_parallel.py`、固定局面の短い比較CLI操作と成果物の再読込を行う。学習記録に実測とレビュー結果を残す。長時間比較の条件と実行、mainへの取り込みはそれぞれ別途承認を得る。
 
 ## タスク 1 MCTS単独の一手選択
 
@@ -87,11 +87,11 @@
 - 時間予算は新しいconditions v4/v5へ保存して再開条件に含める。v4は逐次、v5はprocess-pool条件で、scalar seedとseed-listのどちらも保持できる。readerは既存v1〜v3を従来どおり受理し、v4/v5では時間予算を復元・照合する。`game`成果物はMCTS統計を追加したv2で保存し、readerは既存v1と新v2の双方を受理する。統計summaryの形式は変えず、各成功手のMCTS統計を局別記録から確認できるようにする。
 - `tests/test_mcts_comparison.py` で正の予算・方式制約、同一時計原点と90%/全体上限、先後交換、別予算での再開拒否、MCTS統計の成果物round trip、既存方式との形式互換を確認する。完了後に最大2局・短い一手予算のCLI smoke実行と既存readerでの再読込を行う。
 
-- [ ] **RED:** `test_mcts_modes_require_positive_budget`, `test_modes_share_same_start_time_and_total_budget`, `test_mcts_game_round_trips_through_existing_artifact` で入力境界・90％/100％時計原点・成果物保存再生を検証する。方式間の先後交代、異なる予算条件での再開拒否、既存方式の互換性にも独立したケースを置き、日本語docstringと`why:`コメントを付ける。
-- [ ] **RED確認:** `.venv/bin/python -m unittest tests.test_mcts_comparison -v` で仕様に対する失敗を確認する。
-- [ ] **GREEN:** `run_game` の探索呼び出しへ一手予算と履歴を渡す。併用方式は一手時計の同じ原点を使い、予算90％でMCTSを止め、残り10％を静止探索へ渡す。比較条件のhash/restart同一性へ時間予算を含め、既存方式の直列化・既定動作を保つ。測定結果へ完了プレイアウト、上限打ち切り、静止探索の開始・完了・切替を記録する。
-- [ ] **GREEN確認:** 専用テスト、比較成果物・再開・分析の関連テストを実行する。
-- [ ] **コミット:** `feat: MCTS方式を比較CLIへ接続` としてテスト・実装をコミットする。本文に、静止探索の時間コストを含む同一予算比較を可能にする理由を記す。
+- [x] **RED:** `test_mcts_modes_require_positive_budget`, `test_modes_share_same_start_time_and_total_budget`, `test_mcts_metrics_round_trip_through_comparison_artifacts` で入力境界・90％/100％時計原点・成果物保存再生を検証した。さらに方式間の先後交代、別予算での再開拒否、conditions v4/v5のscalar/seed-list・逐次/process-pool、既存方式互換性、不正計測値拒否のケースを追加し、日本語docstringと`why:`コメントを付けた。
+- [x] **RED確認:** `.venv/bin/python -m unittest tests.test_mcts_comparison -v` を実装前に実行し、最初の6テストで比較専用方式未実装の5失敗と、予算フィールド未実装の1エラーを確認した。
+- [x] **GREEN:** `run_game` に一手予算と実戦履歴を渡し、同じ時計原点からMCTS単独を全体、併用方式を90%で止め、静止探索を同じ絶対上限へつないだ。時間予算をconditions v4/v5へ保存し、game v2へ完了試行総数・256手上限数・静止探索の開始/完了/切替を記録する。readerはconditions v1〜v5とgame v1/v2を識別し、scalar seedの結果に事前登録目的がない場合は正式分析入口で拒否する。
+- [x] **GREEN確認:** 専用7テスト、比較・再開・成果物・MCTS関連130テスト、全体1,204テスト・100モジュール（22.578秒）、Ruff全体検査を実行した。実探索を使う一手10ms・最大1手・先後入替え2局を逐次CLIで実行し、既存readerで条件・局・summaryを再読込した。各局は手数上限で終了した。棋力・勝率の判定は行っていない。
+- [x] **コミット:** `feat: MCTS方式を比較CLIへ接続` としてテスト・実装・現在地記録をコミットした。静止探索の時間コストを含む同一予算比較を可能にするため、比較条件と計測値を保存・検証する。
 
 ## 実施条件と残りの学習
 

@@ -20,6 +20,7 @@ from .comparison import (
     ComparisonPosition,
     GameEndReason,
     GameResult,
+    MctsMoveStats,
     ScheduledGame,
     _policy_name,
     _side_name,
@@ -38,6 +39,7 @@ from .usi_move import format_usi_move, parse_usi_move
 _POSITION_FORMAT = "kaname-shogi-comparison-positions-v1"
 _CONDITIONS_FORMAT = "kaname-shogi-comparison-conditions-v1"
 _GAME_FORMAT = "kaname-shogi-comparison-game-v1"
+_GAME_MCTS_FORMAT = "kaname-shogi-comparison-game-v2"
 _SUMMARY_FORMAT = "kaname-shogi-comparison-summary-v1"
 _SUMMARY_V2_FORMAT = "kaname-shogi-comparison-summary-v2"
 _SUMMARY_V3_FORMAT = "kaname-shogi-comparison-summary-v3"
@@ -54,10 +56,18 @@ _POLICIES = {
     "material-piece-threat-v0": movegen.MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
     "material-piece-threat-v1": movegen.MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
     "material-piece-threat-value-v1": movegen.MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
+    "mcts": movegen.MoveSelectionPolicy.MCTS,
+    "mcts-quiescence": movegen.MoveSelectionPolicy.MCTS_QUIESCENCE,
     "two-ply-material": movegen.MoveSelectionPolicy.TWO_PLY_MATERIAL,
     "full-width-4": movegen.MoveSelectionPolicy.FOUR_PLY_FULL_WIDTH,
     "alpha-beta-4": movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA,
 }
+_MCTS_POLICY_SET = frozenset(
+    {
+        movegen.MoveSelectionPolicy.MCTS,
+        movegen.MoveSelectionPolicy.MCTS_QUIESCENCE,
+    }
+)
 _WINNING_END_REASONS = {
     GameEndReason.CHECKMATE,
     GameEndReason.NO_LEGAL_MOVE,
@@ -222,6 +232,21 @@ def load_config(argv: Sequence[str]) -> ComparisonConfig:
     candidate = _POLICIES[args.candidate]
     if baseline is candidate:
         raise ValueError("基準方式と候補方式は別々に指定してください")
+    mcts_policies = {
+        movegen.MoveSelectionPolicy.MCTS,
+        movegen.MoveSelectionPolicy.MCTS_QUIESCENCE,
+    }
+    is_mcts_comparison = {baseline, candidate} == mcts_policies
+    if is_mcts_comparison:
+        if args.move_time_ms is None:
+            raise ValueError("MCTS比較には--move-time-msが必要です")
+        move_time_ms = _parse_nonnegative_int(
+            args.move_time_ms, "一手時間ms", minimum=1
+        )
+    elif args.move_time_ms is not None:
+        raise ValueError("--move-time-msはMCTS二方式の比較でのみ指定できます")
+    else:
+        move_time_ms = None
 
     pairs_per_position = _parse_nonnegative_int(
         args.pairs_per_position, "組数", minimum=1
@@ -271,6 +296,7 @@ def load_config(argv: Sequence[str]) -> ComparisonConfig:
         seed_list_path=seed_list_path,
         workers=args.workers,
         resume=args.resume,
+        move_time_ms=move_time_ms,
     )
 
 
@@ -285,6 +311,7 @@ def _make_parser(*, add_help: bool = False) -> _ValueErrorArgumentParser:
     seed_group.add_argument("--seed")
     seed_group.add_argument("--seed-list")
     parser.add_argument("--max-plies", required=True)
+    parser.add_argument("--move-time-ms")
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--workers", type=int, choices=(1, 2, 3, 4), default=1)
     parser.add_argument(
@@ -442,6 +469,7 @@ def conditions_payload(
         },
         "source_sha256": _source_sha256(package_root),
     }
+    is_mcts_comparison = _is_mcts_comparison(config)
     if config.seed_plan is None:
         if config.seed is None:
             raise ValueError("条件JSONには主乱数種または乱数種一覧が必要です")
@@ -453,11 +481,14 @@ def conditions_payload(
             movegen.MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
             movegen.MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
             movegen.MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
-        } & {config.baseline, config.candidate}:
+        } & {config.baseline, config.candidate} or is_mcts_comparison:
             payload["policy_parameters"] = {
                 "baseline": _policy_parameters(config.baseline),
                 "candidate": _policy_parameters(config.candidate),
             }
+        if is_mcts_comparison:
+            _add_mcts_condition_metadata(payload, config)
+            return _with_mcts_execution_metadata(payload, config.workers)
         return _with_execution_metadata(payload, config.workers)
 
     if config.seed is not None or config.seed_list_json is None:
@@ -470,7 +501,11 @@ def conditions_payload(
 
     payload.update(
         {
-            "format": "kaname-shogi-comparison-conditions-v2",
+            "format": (
+                "kaname-shogi-comparison-conditions-v4"
+                if is_mcts_comparison
+                else "kaname-shogi-comparison-conditions-v2"
+            ),
             "positions_json": positions_json,
             "randomization": {
                 "purpose": config.seed_plan.purpose,
@@ -485,6 +520,9 @@ def conditions_payload(
             },
         }
     )
+    if is_mcts_comparison:
+        _add_mcts_condition_metadata(payload, config)
+        return _with_mcts_execution_metadata(payload, config.workers)
     return _with_execution_metadata(payload, config.workers)
 
 
@@ -499,6 +537,67 @@ def _with_execution_metadata(
     payload["format"] = "kaname-shogi-comparison-conditions-v3"
     payload["execution"] = {"executor": "process-pool", "workers": workers}
     return payload
+
+
+def _with_mcts_execution_metadata(
+    payload: dict[str, object], workers: int
+) -> dict[str, object]:
+    """MCTS比較だけをconditions v4/v5として逐次・並列条件とともに記録する。"""
+    if workers == 1:
+        return payload
+    if type(workers) is not int or not 2 <= workers <= 4:
+        raise ValueError("conditionsのワーカー数は2〜4で指定してください")
+    payload["format"] = "kaname-shogi-comparison-conditions-v5"
+    payload["execution"] = {"executor": "process-pool", "workers": workers}
+    return payload
+
+
+def _is_mcts_comparison(config: ComparisonConfig) -> bool:
+    """比較条件がMCTSとMCTS静止探索の組合せか返す。"""
+    selected = {config.baseline, config.candidate} & _MCTS_POLICY_SET
+    if selected and selected != _MCTS_POLICY_SET:
+        raise ValueError("MCTS比較ではMCTS二方式だけを組み合わせてください")
+    if selected:
+        if type(config.move_time_ms) is not int or config.move_time_ms < 1:
+            raise ValueError("MCTS比較には1ms以上の一手時間が必要です")
+        return True
+    if config.move_time_ms is not None:
+        raise ValueError("既存方式の比較へMCTS一手時間を指定できません")
+    return False
+
+
+def _add_mcts_condition_metadata(
+    payload: dict[str, object], config: ComparisonConfig
+) -> None:
+    """承認済みMCTS比較の方式対と正の一手時間を条件JSONへ記録する。"""
+    if not _is_mcts_comparison(config) or config.move_time_ms is None:
+        raise ValueError("MCTS比較条件には二方式と一手時間が必要です")
+    if type(config.move_time_ms) is not int or config.move_time_ms < 1:
+        raise ValueError("MCTS比較の一手時間は1ms以上の整数が必要です")
+    try:
+        positions_json = config.positions_json.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError("検証済み局面JSONをUTF-8へ戻せません") from error
+    payload["format"] = "kaname-shogi-comparison-conditions-v4"
+    payload["positions_json"] = positions_json
+    payload["move_time_ms"] = config.move_time_ms
+    payload["policy_parameters"] = {
+        "baseline": _policy_parameters(config.baseline),
+        "candidate": _policy_parameters(config.candidate),
+    }
+
+
+def _mcts_stats_payload(stats: MctsMoveStats | None) -> dict[str, object]:
+    """一手MCTS計測値を局JSON v2の固定項目へ変換する。"""
+    if not isinstance(stats, MctsMoveStats):
+        raise ValueError("MCTS局JSONには一手計測値が必要です")
+    return {
+        "completed_playouts": stats.completed_playouts,
+        "ply_limit_playouts": stats.ply_limit_playouts,
+        "quiescence_started": stats.quiescence_started,
+        "quiescence_completed": stats.quiescence_completed,
+        "quiescence_switched": stats.quiescence_switched,
+    }
 
 
 def _policy_parameters(policy: movegen.MoveSelectionPolicy) -> dict[str, object]:
@@ -590,6 +689,7 @@ def game_payload(
         if result.winner_policy is not expected_winner_policy:
             raise ValueError("勝者側と勝者方式が予定に一致しません")
 
+    is_mcts_comparison = _is_mcts_comparison(config)
     for expected_ply, timing in enumerate(result.move_times_ns, start=1):
         expected_policy = (
             config.baseline
@@ -602,10 +702,24 @@ def game_payload(
             raise ValueError("一手計時の先後と方式が予定に一致しません")
         if type(timing.elapsed_ns) is not int or timing.elapsed_ns < 0:
             raise ValueError("成功手計時は0以上の整数で指定してください")
+        if (timing.policy in _MCTS_POLICY_SET) != isinstance(
+            timing.mcts_stats, MctsMoveStats
+        ):
+            raise ValueError("MCTS方式と一手計測値の有無が一致しません")
+        if timing.policy is movegen.MoveSelectionPolicy.MCTS:
+            assert timing.mcts_stats is not None
+            if timing.mcts_stats.quiescence_started is not None:
+                raise ValueError("MCTS単独方式に静止探索計測値を指定できません")
+        elif timing.policy is movegen.MoveSelectionPolicy.MCTS_QUIESCENCE:
+            assert timing.mcts_stats is not None
+            if timing.mcts_stats.quiescence_started is None:
+                raise ValueError("MCTS静止探索方式に静止探索計測値がありません")
+        elif timing.mcts_stats is not None:
+            raise ValueError("既存方式にMCTS計測値を指定できません")
 
     game = result.schedule
     return {
-        "format": _GAME_FORMAT,
+        "format": _GAME_MCTS_FORMAT if is_mcts_comparison else _GAME_FORMAT,
         "conditions_sha256": conditions_sha256,
         **_scheduled_game_payload(game),
         "baseline": _policy_name(config.baseline),
@@ -628,6 +742,11 @@ def game_payload(
                 "policy": _policy_name(timing.policy),
                 "move": _format_move(timing.move),
                 "elapsed_ns": timing.elapsed_ns,
+                **(
+                    {"mcts_stats": _mcts_stats_payload(timing.mcts_stats)}
+                    if timing.mcts_stats is not None
+                    else {}
+                ),
             }
             for timing in result.move_times_ns
         ],

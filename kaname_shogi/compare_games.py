@@ -727,7 +727,14 @@ def _print_completion(
         f"{counts[GameEndReason.UNRESOLVED_DOUBLE_PERPETUAL_CHECK.value]}、"
         f"手数上限 {counts[GameEndReason.PLY_LIMIT.value]}局"
     )
-    print(f"方式は固定深さ・時計制御なしです（上限 {config.max_plies} 手）。")
+    if config.move_time_ms is None:
+        print(f"方式は固定深さ・時計制御なしです（上限 {config.max_plies} 手）。")
+    else:
+        print(
+            f"一手ごとの総時間上限は{config.move_time_ms}ms、"
+            f"MCTS探索上限はMCTS単独100%、併用方式90%です"
+            f"（対局上限 {config.max_plies} 手）。"
+        )
     print("千日手出現は一局内の判定で、独立した複数対局として数えません。")
     print("通常千日手でも自動再戦しません。")
     _print_scope_notes(sys.stdout)

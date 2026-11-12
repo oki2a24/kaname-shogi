@@ -26,6 +26,7 @@ from .comparison import (
     ComparisonPosition,
     GameEndReason,
     GameResult,
+    MctsMoveStats,
     MoveTiming,
     ScheduledGame,
     board_terminal,
@@ -53,7 +54,10 @@ from .usi_move import format_usi_move, parse_usi_move
 
 _CONDITIONS_FORMAT = "kaname-shogi-comparison-conditions-v2"
 _CONDITIONS_V3_FORMAT = "kaname-shogi-comparison-conditions-v3"
+_CONDITIONS_MCTS_V4_FORMAT = "kaname-shogi-comparison-conditions-v4"
+_CONDITIONS_MCTS_V5_FORMAT = "kaname-shogi-comparison-conditions-v5"
 _GAME_FORMAT = "kaname-shogi-comparison-game-v1"
+_GAME_MCTS_FORMAT = "kaname-shogi-comparison-game-v2"
 _SUMMARY_FORMAT = "kaname-shogi-comparison-summary-v1"
 _SUMMARY_V2_FORMAT = "kaname-shogi-comparison-summary-v2"
 _SUMMARY_V3_FORMAT = "kaname-shogi-comparison-summary-v3"
@@ -80,6 +84,10 @@ _CONDITIONS_KEYS = {
     "policy_parameters",
 }
 _CONDITIONS_V3_KEYS = _CONDITIONS_KEYS | {"execution"}
+_CONDITIONS_MCTS_SCALAR_KEYS = (_CONDITIONS_KEYS - {"randomization"}) | {"move_time_ms"}
+_CONDITIONS_MCTS_LIST_KEYS = _CONDITIONS_KEYS | {"move_time_ms"}
+_CONDITIONS_MCTS_V5_SCALAR_KEYS = _CONDITIONS_MCTS_SCALAR_KEYS | {"execution"}
+_CONDITIONS_MCTS_V5_LIST_KEYS = _CONDITIONS_MCTS_LIST_KEYS | {"execution"}
 _GAME_KEYS = {
     "format",
     "conditions_sha256",
@@ -104,6 +112,9 @@ _GAME_KEYS = {
     "unfinished_calculation",
     "error",
 }
+_MCTS_POLICIES = frozenset(
+    {MoveSelectionPolicy.MCTS, MoveSelectionPolicy.MCTS_QUIESCENCE}
+)
 _SUMMARY_KEYS = {
     "format",
     "status",
@@ -175,10 +186,9 @@ class LoadedComparison:
         return self.config.candidate
 
     @property
-    def purpose(self) -> str:
-        """pilotまたはconfirmationの事前登録目的を返す読み取り値。"""
-        assert self.config.seed_plan is not None
-        return self.config.seed_plan.purpose
+    def purpose(self) -> str | None:
+        """seed-list実験の事前登録目的を返し、主乱数種方式ならNoneを返す。"""
+        return None if self.config.seed_plan is None else self.config.seed_plan.purpose
 
 
 @dataclass(frozen=True)
@@ -394,6 +404,8 @@ def prepare_analysis_input(input_dir: Path) -> AnalysisInput:
     root, conditions, conditions_sha256, config, schedule = (
         _prepare_analysis_conditions(input_dir)
     )
+    if config.seed_plan is None:
+        raise ValueError("比較分析には事前登録seed-listを使った成果物が必要です")
     summary_raw = _read_artifact(root, "summary.json")
     summary = decode_object(summary_raw, context="比較summary")
     _validate_summary_header(summary, config)
@@ -459,6 +471,8 @@ def _summary_policy_order(
             MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
             MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
             MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
+            MoveSelectionPolicy.MCTS,
+            MoveSelectionPolicy.MCTS_QUIESCENCE,
         )
     )
     for policy in (
@@ -470,6 +484,8 @@ def _summary_policy_order(
         MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
         MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
         MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
+        MoveSelectionPolicy.MCTS,
+        MoveSelectionPolicy.MCTS_QUIESCENCE,
     ):
         if policy in {config.baseline, config.candidate}:
             policies += (policy,)
@@ -1011,6 +1027,8 @@ def analysis_payload(
         analysis, ScoreAnalysis
     ):
         raise ValueError("分析成果物には検証済み比較とScoreAnalysisが必要です")
+    if loaded.purpose is None:
+        raise ValueError("主乱数種方式には事前登録目的がなく、確信区間を計算できません")
     if analysis != analyze_scores(loaded.pair_scores, purpose=loaded.purpose):
         raise ValueError("分析値が検証済み比較の組数・目的・得点と一致しません")
     hashes = dict(loaded.artifact_hashes)
@@ -1079,20 +1097,52 @@ def _load_conditions(
     if conditions_format == _CONDITIONS_FORMAT:
         _require_exact_keys(conditions, _CONDITIONS_KEYS, "比較条件")
         workers = 1
+        is_mcts_format = False
     elif conditions_format == _CONDITIONS_V3_FORMAT:
         _require_exact_keys(conditions, _CONDITIONS_V3_KEYS, "比較条件")
         workers = _execution_workers(conditions["execution"])
+        is_mcts_format = False
+    elif conditions_format in {
+        _CONDITIONS_MCTS_V4_FORMAT,
+        _CONDITIONS_MCTS_V5_FORMAT,
+    }:
+        is_mcts_format = True
+        is_seed_list = conditions.get("seed") is None
+        if conditions_format == _CONDITIONS_MCTS_V4_FORMAT:
+            expected_keys = (
+                _CONDITIONS_MCTS_LIST_KEYS
+                if is_seed_list
+                else _CONDITIONS_MCTS_SCALAR_KEYS
+            )
+            workers = 1
+        else:
+            expected_keys = (
+                _CONDITIONS_MCTS_V5_LIST_KEYS
+                if is_seed_list
+                else _CONDITIONS_MCTS_V5_SCALAR_KEYS
+            )
+            workers = _execution_workers(conditions.get("execution"))
+        _require_exact_keys(conditions, expected_keys, "MCTS比較条件")
     else:
         _require_exact_keys(conditions, _CONDITIONS_KEYS, "比較条件")
-        raise ValueError("独立抽出種一覧に対応したconditions v2/v3が必要です")
+        raise ValueError("対応した比較条件形式が必要です")
     baseline = _policy(conditions["baseline"], "基準方式")
     candidate = _policy(conditions["candidate"], "候補方式")
     if baseline is candidate:
         raise ValueError("基準方式と候補方式は異なる必要があります")
+    is_mcts_pair = {baseline, candidate} == _MCTS_POLICIES
+    if is_mcts_pair != is_mcts_format or (
+        not is_mcts_pair and {baseline, candidate} & _MCTS_POLICIES
+    ):
+        raise ValueError("MCTS方式とconditions v4/v5形式の組み合わせが不正です")
+    move_time_ms = conditions.get("move_time_ms")
+    if is_mcts_format:
+        if type(move_time_ms) is not int or move_time_ms < 1:
+            raise ValueError("MCTS比較の一手時間は1ms以上の整数が必要です")
+    elif move_time_ms is not None:
+        raise ValueError("既存conditionsにMCTS一手時間を指定できません")
     if not isinstance(conditions["positions_file"], str):
         raise ValueError("元局面ファイル名が文字列ではありません")
-    if conditions["seed"] is not None:
-        raise ValueError("conditions v2の独立抽出方式に主乱数種は指定できません")
     positions_raw = _embedded_json(conditions["positions_json"], "局面スナップショット")
     positions_sha256 = _sha256_value(conditions["positions_sha256"], "局面SHA-256")
     if hashlib.sha256(positions_raw).hexdigest() != positions_sha256:
@@ -1111,31 +1161,39 @@ def _load_conditions(
     if not _json_values_equal(conditions["positions"], position_descriptors):
         raise ValueError("条件局面と局面JSONスナップショットが一致しません")
 
-    randomization = _object(conditions["randomization"], "乱数条件")
-    _require_exact_keys(
-        randomization,
-        {"purpose", "source", "bits", "seed_list_sha256", "seed_list_json"},
-        "乱数条件",
-    )
-    seed_raw = _embedded_json(randomization["seed_list_json"], "乱数種スナップショット")
-    seed_sha256 = _sha256_value(randomization["seed_list_sha256"], "乱数種SHA-256")
-    if hashlib.sha256(seed_raw).hexdigest() != seed_sha256:
-        raise ValueError("乱数種スナップショットのSHA-256が条件と一致しません")
-    seed_plan = parse_seed_plan(seed_raw)
-    if (
-        randomization["purpose"] != seed_plan.purpose
-        or randomization["source"] != "os"
-        or type(randomization["bits"]) is not int
-        or randomization["bits"] != 128
-    ):
-        raise ValueError("乱数条件が保存済み一覧の目的・抽出仕様と一致しません")
     pairs_per_position = conditions["pairs_per_position"]
-    validate_seed_plan(
-        seed_plan,
-        position_ids=tuple(position.position_id for position in positions),
-        positions_sha256=positions_sha256,
-        pairs_per_position=pairs_per_position,
-    )
+    seed_plan = None
+    seed_raw = None
+    seed = conditions["seed"]
+    if seed is None:
+        randomization = _object(conditions["randomization"], "乱数条件")
+        _require_exact_keys(
+            randomization,
+            {"purpose", "source", "bits", "seed_list_sha256", "seed_list_json"},
+            "乱数条件",
+        )
+        seed_raw = _embedded_json(
+            randomization["seed_list_json"], "乱数種スナップショット"
+        )
+        seed_sha256 = _sha256_value(randomization["seed_list_sha256"], "乱数種SHA-256")
+        if hashlib.sha256(seed_raw).hexdigest() != seed_sha256:
+            raise ValueError("乱数種スナップショットのSHA-256が条件と一致しません")
+        seed_plan = parse_seed_plan(seed_raw)
+        if (
+            randomization["purpose"] != seed_plan.purpose
+            or randomization["source"] != "os"
+            or type(randomization["bits"]) is not int
+            or randomization["bits"] != 128
+        ):
+            raise ValueError("乱数条件が保存済み一覧の目的・抽出仕様と一致しません")
+        validate_seed_plan(
+            seed_plan,
+            position_ids=tuple(position.position_id for position in positions),
+            positions_sha256=positions_sha256,
+            pairs_per_position=pairs_per_position,
+        )
+    elif type(seed) is not int or seed < 0:
+        raise ValueError("比較の主乱数種は0以上の整数が必要です")
     if not _json_values_equal(
         conditions["policy_parameters"],
         {
@@ -1150,7 +1208,7 @@ def _load_conditions(
         candidate=candidate,
         positions=positions,
         pairs_per_position=pairs_per_position,
-        seed=None,
+        seed=seed,
         max_plies=conditions["max_plies"],
         output_dir=input_dir,
         positions_path=Path(conditions["positions_file"]),
@@ -1159,6 +1217,7 @@ def _load_conditions(
         seed_plan=seed_plan,
         seed_list_json=seed_raw,
         seed_list_path=None,
+        move_time_ms=move_time_ms,
     )
     schedule = make_schedule(config)
     expected_schedule = [
@@ -1269,7 +1328,10 @@ def _load_game(
 ) -> GameResult:
     """一局の保存値を予定・合法棋譜・終局・計時と照合してGameResultにする。"""
     _require_exact_keys(payload, _GAME_KEYS, f"{expected_schedule.game_id}局")
-    if payload["format"] != _GAME_FORMAT:
+    expected_format = (
+        _GAME_MCTS_FORMAT if comparison_io._is_mcts_comparison(config) else _GAME_FORMAT
+    )
+    if payload["format"] != expected_format:
         raise ValueError(f"{expected_schedule.game_id}局形式が対応していません")
     if payload["conditions_sha256"] != conditions_sha256:
         raise ValueError(f"{expected_schedule.game_id}局が別conditionsを参照しています")
@@ -1410,14 +1472,15 @@ def _validate_and_replay(
         if terminal is not None:
             raise ValueError(f"{schedule.game_id}局が既終局後も指し継いでいます")
         timing = _object(timing_value, f"{schedule.game_id}局第{ply}計時")
-        _require_exact_keys(
-            timing, {"ply", "side", "policy", "move", "elapsed_ns"}, "一手計時"
-        )
         current = replay.current_position
         side = current.side_to_move
         expected_policy = (
             config.baseline if side is schedule.baseline_side else config.candidate
         )
+        timing_keys = {"ply", "side", "policy", "move", "elapsed_ns"}
+        if expected_policy in _MCTS_POLICIES:
+            timing_keys.add("mcts_stats")
+        _require_exact_keys(timing, timing_keys, "一手計時")
         if (
             type(timing["ply"]) is not int
             or timing["ply"] != ply
@@ -1443,6 +1506,11 @@ def _validate_and_replay(
             ) from error
         if format_usi_move(parsed_move) != _format_recorded_move(recorded_move):
             raise ValueError(f"{schedule.game_id}局第{ply}計時の手が棋譜と一致しません")
+        mcts_stats = None
+        if expected_policy in _MCTS_POLICIES:
+            mcts_stats = _load_mcts_stats(
+                timing["mcts_stats"], expected_policy, f"{schedule.game_id}局第{ply}"
+            )
         if isinstance(recorded_move, RecordedMove):
             replay.apply_move(
                 recorded_move.source,
@@ -1471,6 +1539,7 @@ def _validate_and_replay(
                 policy=expected_policy,
                 move=parsed_move,
                 elapsed_ns=elapsed_ns,
+                mcts_stats=mcts_stats,
             )
         )
 
@@ -1623,6 +1692,48 @@ def _mean_bounds(scores: Sequence[PairScore]) -> dict[str, object]:
         "lower_mean": float(lower),
         "upper_mean": float(upper),
     }
+
+
+def _load_mcts_stats(
+    value: object, policy: MoveSelectionPolicy, context: str
+) -> MctsMoveStats:
+    """局JSON v2の一手MCTS計測値を方式別に厳密検証する。"""
+    payload = _object(value, f"{context} MCTS計測")
+    _require_exact_keys(
+        payload,
+        {
+            "completed_playouts",
+            "ply_limit_playouts",
+            "quiescence_started",
+            "quiescence_completed",
+            "quiescence_switched",
+        },
+        "MCTS計測",
+    )
+    completed = payload["completed_playouts"]
+    ply_limit = payload["ply_limit_playouts"]
+    quiescence_values = (
+        payload["quiescence_started"],
+        payload["quiescence_completed"],
+        payload["quiescence_switched"],
+    )
+    if type(completed) is not int or type(ply_limit) is not int:
+        raise ValueError(f"{context} MCTSプレイアウト数は整数が必要です")
+    if policy is MoveSelectionPolicy.MCTS:
+        if quiescence_values != (None, None, None):
+            raise ValueError(f"{context} MCTS単独方式に静止探索計測があります")
+    elif any(type(item) is not bool for item in quiescence_values):
+        raise ValueError(f"{context} MCTS静止探索状態がboolではありません")
+    try:
+        return MctsMoveStats(
+            completed_playouts=completed,
+            ply_limit_playouts=ply_limit,
+            quiescence_started=quiescence_values[0],
+            quiescence_completed=quiescence_values[1],
+            quiescence_switched=quiescence_values[2],
+        )
+    except ValueError as error:
+        raise ValueError(f"{context} MCTS計測の組合せが不正です") from error
 
 
 def _format_recorded_move(move: RecordedMove | RecordedDrop) -> str:

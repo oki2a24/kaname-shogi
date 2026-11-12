@@ -14,6 +14,17 @@ from .model import Position, Side
 from .move import BoardMove, DropMove, Move
 from .movegen import MoveSelectionPolicy, is_in_check, legal_moves
 from .repetition import RepetitionOutcome, RepetitionOutcomeKind, RepetitionTracker
+from .search.mcts import MctsPlayoutEndReason, MctsResult, search_mcts
+from .search.mcts_quiescence import choose_with_quiescence
+from .search_control import SearchControl
+from .time_management import SearchBudget
+
+_MCTS_POLICIES = frozenset(
+    {
+        MoveSelectionPolicy.MCTS,
+        MoveSelectionPolicy.MCTS_QUIESCENCE,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -65,6 +76,7 @@ class ComparisonConfig:
         seed_list_path: 乱数種一覧の入力パス。
         workers: 一局ずつ比較を実行するプロセス数。省略時は従来どおり逐次実行。
         resume: 既存条件・保存局を照合して未完了局だけを再実行する指定。
+        move_time_ms: MCTS二方式比較で使う一手当たりの総上限ms。既存方式ではNone。
 
     戻り値:
         比較条件を一つの変更不可データへまとめた値。
@@ -73,7 +85,8 @@ class ComparisonConfig:
         なし。出力先は作成せず、入力元バイト列も変更しない。
 
     前提条件:
-        CLI検証済みであり、両方式は異なり、組数・手数上限は正。
+        CLI検証済みであり、両方式は異なり、組数・手数上限は正。MCTS二方式を
+        比較するときだけ正の一手時間を持ち、それ以外はNoneである。
         `seed`と`seed_plan`のちょうど一方を使う。
         入力ファイルの読込後に外部で同ファイルが変わっても、positions_jsonが
         検証済み局面を復元できる実験条件の正本となる。
@@ -93,6 +106,7 @@ class ComparisonConfig:
     seed_list_path: Path | None = None
     workers: int = 1
     resume: bool = False
+    move_time_ms: int | None = None
 
 
 @dataclass(frozen=True)
@@ -313,14 +327,92 @@ class BatchStatus(Enum):
 
 
 @dataclass(frozen=True)
+class MctsMoveStats:
+    """一手のMCTS完了試行数と静止探索の進行状態を保持する計測値。
+
+    フィールド:
+        completed_playouts: 終局理由が確定し、訪問数へ加算したプレイアウト総数。
+        ply_limit_playouts: 256手上限で完了した試行数。
+        quiescence_started/completed/switched: 静止探索の開始・完了・採用手切替。
+            MCTS単独方式ではすべてNone、併用方式ではbool。
+
+    副作用:
+        なし。完了試行だけを受け取り、探索や棋譜を変更しない。
+
+    前提条件:
+        手数上限試行数は完了総数以下。静止探索は開始前に完了せず、二候補の
+        評価が完了した場合だけ2位へ切り替える。
+    """
+
+    completed_playouts: int
+    ply_limit_playouts: int
+    quiescence_started: bool | None
+    quiescence_completed: bool | None
+    quiescence_switched: bool | None
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.completed_playouts) is not int
+            or self.completed_playouts < 0
+            or type(self.ply_limit_playouts) is not int
+            or not 0 <= self.ply_limit_playouts <= self.completed_playouts
+        ):
+            raise ValueError("MCTS完了プレイアウト数が不正です")
+        quiescence = (
+            self.quiescence_started,
+            self.quiescence_completed,
+            self.quiescence_switched,
+        )
+        if quiescence != (None, None, None) and any(
+            type(value) is not bool for value in quiescence
+        ):
+            raise ValueError("静止探索の計測状態が不正です")
+        if self.quiescence_completed and not self.quiescence_started:
+            raise ValueError("静止探索を開始しなければ完了にはできません")
+        if self.quiescence_switched and not self.quiescence_completed:
+            raise ValueError("静止探索が未完了のとき手を切り替えられません")
+
+
+@dataclass(frozen=True)
 class MoveTiming:
-    """一手の探索にかかった時間と、選ばれた手を表す記録。"""
+    """一手の選択に要した時間と、選択手・MCTS計測値を保持する記録。
+
+    引数:
+        ply: 比較開始局面から数えた1始まり成功手数。
+        side: 実際に手を選んだ先後。
+        policy: その先後を担当する選択方式。
+        move: 棋譜へ確定した合法手。
+        elapsed_ns: 合法手生成直前から探索結果返却までの単調時計差。
+        mcts_stats: MCTS方式の一手計測。既存方式ではNone。
+
+    副作用:
+        なし。経過時間と探索統計を対応づける変更不可データ。
+
+    前提条件:
+        policyがMCTS二方式ならmcts_statsを持つ。既存方式はNoneを持つ。
+    """
 
     ply: int
     side: Side
     policy: MoveSelectionPolicy
     move: Move
     elapsed_ns: int
+    mcts_stats: MctsMoveStats | None = None
+
+
+def _mcts_move_stats(
+    result: MctsResult,
+    quiescence: tuple[bool | None, bool | None, bool | None],
+) -> MctsMoveStats:
+    """完了したプレイアウト件数と静止探索状態を一手計測へ集約する。"""
+    counts = dict(result.completed_playouts)
+    return MctsMoveStats(
+        completed_playouts=sum(counts.values()),
+        ply_limit_playouts=counts.get(MctsPlayoutEndReason.PLY_LIMIT, 0),
+        quiescence_started=quiescence[0],
+        quiescence_completed=quiescence[1],
+        quiescence_switched=quiescence[2],
+    )
 
 
 @dataclass(frozen=True)
@@ -394,6 +486,8 @@ def run_game(
         `config.max_plies` は1以上。成功手後は千日手、合法手なし、手数上限の順で
         判定する。4回目の通常出現は継続し、5回目の通常出現は千日手終局とする。
         連続王手負けは敗者の反対側の方式勝ち、双方連続王手は勝者なしの未裁定とする。
+        MCTS二方式は同じ時計原点から探索し、MCTS単独は総予算全体、併用方式は
+        90%をMCTS・残る全時間を上限付き静止探索に割り当てる。
     """
     record = GameRecord(position.start_position)
     tracker = RepetitionTracker(record.current_position)
@@ -439,6 +533,18 @@ def run_game(
         except Exception:
             return None
 
+    configured_mcts_policies = {config.baseline, config.candidate} & _MCTS_POLICIES
+    if configured_mcts_policies:
+        if configured_mcts_policies != _MCTS_POLICIES:
+            error = "比較ではMCTS単独とMCTS静止探索を組み合わせてください"
+            return result(GameEndReason.ERROR)
+        if type(config.move_time_ms) is not int or config.move_time_ms < 1:
+            error = "MCTS比較には1ms以上の一手時間が必要です"
+            return result(GameEndReason.ERROR)
+    elif config.move_time_ms is not None:
+        error = "既存方式の比較へMCTS一手時間を指定できません"
+        return result(GameEndReason.ERROR)
+
     while True:
         terminal = repetition_terminal(tracker.current_outcome)
         if terminal is not None:
@@ -448,6 +554,7 @@ def run_game(
         current_position = record.current_position
         side = current_position.side_to_move
         start_ns: int | None = None
+        mcts_stats: MctsMoveStats | None = None
         try:
             start_ns = clock_ns()
             candidates = legal_moves(current_position)
@@ -462,9 +569,45 @@ def run_game(
                 return result(reason, winner_side=winner_side)
 
             policy = policy_for(side)
-            selected = game_search.choose_move(
-                current_position.copy(), candidates, policy, rng_by_side[side]
-            )
+            if policy in _MCTS_POLICIES:
+                if config.move_time_ms is None:
+                    raise ValueError("MCTS比較には一手時間の指定が必要です")
+                mcts_budget_ms = (
+                    config.move_time_ms
+                    if policy is MoveSelectionPolicy.MCTS
+                    else max(1, config.move_time_ms * 9 // 10)
+                )
+                mcts_control = SearchControl(
+                    SearchBudget(mcts_budget_ms, mcts_budget_ms),
+                    start_ns,
+                    now_ns=clock_ns,
+                )
+                mcts_result = search_mcts(
+                    record, tuple(candidates), rng_by_side[side], mcts_control
+                )
+                if policy is MoveSelectionPolicy.MCTS_QUIESCENCE:
+                    quiescence_control = SearchControl(
+                        SearchBudget(config.move_time_ms, config.move_time_ms),
+                        start_ns,
+                        now_ns=clock_ns,
+                    )
+                    quiescence_result = choose_with_quiescence(
+                        current_position, mcts_result, quiescence_control
+                    )
+                    selected = quiescence_result.move
+                    quiescence_stats = (
+                        quiescence_result.started,
+                        quiescence_result.completed,
+                        quiescence_result.switched,
+                    )
+                else:
+                    selected = mcts_result.move
+                    quiescence_stats = (None, None, None)
+                mcts_stats = _mcts_move_stats(mcts_result, quiescence_stats)
+            else:
+                selected = game_search.choose_move(
+                    current_position.copy(), candidates, policy, rng_by_side[side]
+                )
             end_ns = clock_ns()
         except KeyboardInterrupt:
             unfinished_calculation_ns = failure_duration(start_ns)
@@ -514,6 +657,7 @@ def run_game(
                 policy=policy,
                 move=selected,
                 elapsed_ns=elapsed_ns,
+                mcts_stats=mcts_stats,
             )
         )
 
@@ -600,6 +744,8 @@ def summarize(
             MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
             MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
             MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
+            MoveSelectionPolicy.MCTS,
+            MoveSelectionPolicy.MCTS_QUIESCENCE,
         )
     )
     for policy in (
@@ -611,6 +757,8 @@ def summarize(
         MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
         MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
         MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
+        MoveSelectionPolicy.MCTS,
+        MoveSelectionPolicy.MCTS_QUIESCENCE,
     ):
         if policy in {config.baseline, config.candidate}:
             policies += (policy,)
@@ -722,6 +870,8 @@ _POLICY_NAMES = {
     MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0: "material-piece-threat-v0",
     MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1: "material-piece-threat-v1",
     MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1: "material-piece-threat-value-v1",
+    MoveSelectionPolicy.MCTS: "mcts",
+    MoveSelectionPolicy.MCTS_QUIESCENCE: "mcts-quiescence",
     MoveSelectionPolicy.TWO_PLY_MATERIAL: "two-ply-material",
     MoveSelectionPolicy.FOUR_PLY_FULL_WIDTH: "full-width-4",
     MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA: "alpha-beta-4",
