@@ -2,9 +2,9 @@
 
 ## 現在地（2026-11-13、MCTS比較CLI実装・検証済み）
 
-佐藤・高橋「モンテカルロ木探索によるコンピュータ将棋」（2008年版）の全体学習と理解確認を終え、現行q2/q4との接続としてMCTS単独と静止探索併用を同じ一手時間で比較する案を本人が承認した。設計書・実装計画も明示承認済み。Task 1〜3の実装・検証を終え、実探索を使う一手10ms・先後入替え2局の短いCLI確認と成果物readerへの再読込も成功した。現在は最終独立レビュー段階。長時間比較の条件・実行、通常CLI・USI接続、mainへの取り込みは未承認であり、今回の短い確認から棋力・勝率は判断しない。学習回答、合意、実施結果と限界は[学習記録](learning/mcts-qsearch-comparison.md)、[設計](plans/2026-11-12-mcts-qsearch-comparison-design.md)、[実装計画](plans/2026-11-12-mcts-qsearch-comparison-implementation-plan.md)を参照。
+佐藤・高橋「モンテカルロ木探索によるコンピュータ将棋」（2008年版）の全体学習と理解確認を終え、現行q2/q4との接続としてMCTS単独と静止探索併用を同じ一手時間で比較する案を本人が承認した。設計書・実装計画も明示承認済み。Task 1〜3の実装・検証、一手10ms・先後入替え2局の短いCLI確認、成果物readerへの再読込を終えた。最終レビューで見つかった終局調査中の期限切れ試行の誤集計を、回帰テストを先行して修正し全体1,206テストで確認した。静止探索境界テスト不足のMinor 1件は保留記録した。長時間比較の条件・実行、通常CLI・USI接続、mainへの取り込みは未承認であり、短い確認から棋力・勝率は判断しない。学習回答、合意、実施結果と限界は[学習記録](learning/mcts-qsearch-comparison.md)、[設計](plans/2026-11-12-mcts-qsearch-comparison-design.md)、[実装計画](plans/2026-11-12-mcts-qsearch-comparison-implementation-plan.md)を参照。
 
-作業場所は `/Users/oki2a24/kaname-shogi`、ブランチは `codex/mcts-qsearch-comparison`。開始時HEADは`e9b7d398`、`origin/main`は`5b770af2`。学習記録・設計・計画文書を `4c47031e`、Task 1を `5d11af1a`、Task 2を`ec3d4689`、Task 3改訂計画を`15ef556a`にコミット済み。承認済みTask 3の実装・検証記録をブランチに加えた。既存の未追跡比較データと保全物は保持し、mainへ取り込まずpushしていない。再開時は現在のHEAD・Git状態と未追跡物を照合する。
+作業場所は `/Users/oki2a24/kaname-shogi`、ブランチは `codex/mcts-qsearch-comparison`。開始時HEADは`e9b7d398`、`origin/main`は`5b770af2`。学習記録・設計・計画文書を `4c47031e`、Task 1を `5d11af1a`、Task 2を`ec3d4689`、Task 3改訂計画を`15ef556a`、比較CLI実装を`60e8a887`にコミット済み。最終レビューで指摘されたImportantを回帰テストと修正で解消し、全体検証した。既存の未追跡比較データと保全物は保持し、mainへ取り込まずpushしていない。再開時は現在のHEAD・Git状態と未追跡物を照合する。
 
 「コンピュータ将棋における大局観の実現を目指して」全体の学習は未完了の帰還目標として保持する。Task 3後の長時間比較は、予算・局面・seed・局数の具体案を提示して別途承認を待つ。q2/q4の追加成績評価は補助、旧「成りに近づく進行度」は任意の帰還案として保持する。[ロードマップ](next-topics.md)を参照。
 

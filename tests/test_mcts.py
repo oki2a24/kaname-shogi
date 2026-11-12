@@ -262,6 +262,66 @@ class MctsTests(unittest.TestCase):
         self.assertEqual(result.root_stats[0].score_total, 0)
         self.assertEqual(result.completed_playouts, ())
 
+    def test_discards_expansion_terminal_when_deadline_expires_during_inspection(self):
+        """展開直後の詰み調査中に期限へ達した試行を統計へ加えない。
+
+        合法手生成の最中に期限が切れても、終局結果を完了試行と誤認する経路を検出する。
+        """
+        # why: 期限後に確定した終局を根候補の勝率へ混ぜないため。
+        self._require_implementation()
+        record = GameRecord(parse_sfen(MATE).position)
+        mate_move = parse_usi_move("5c5b")
+        now = [0]
+        control = SearchControl(SearchBudget(1, 1), 0, now_ns=lambda: now[0])
+        original_legal_moves = legal_moves
+
+        def inspect_after_deadline(position):
+            moves = original_legal_moves(position)
+            now[0] = 1_000_000
+            return moves
+
+        with patch.object(mcts, "legal_moves", side_effect=inspect_after_deadline):
+            result = mcts.search_mcts(record, (mate_move,), random.Random(0), control)
+
+        self.assertEqual(result.interruption, SearchSignal.STOP)
+        self.assertEqual(result.root_stats[0].visits, 0)
+        self.assertEqual(result.root_stats[0].score_total, 0)
+        self.assertEqual(result.completed_playouts, ())
+
+    def test_discards_playout_terminal_when_deadline_expires_during_inspection(self):
+        """プレイアウト中の終局判定が期限後なら試行を統計へ加えない。
+
+        展開後のランダム着手で終局を検出した場合も期限を再確認する契約を検証する。
+        """
+        # why: 探索木の展開・プレイアウトの双方で期限前の結果だけを逆伝播するため。
+        self._require_implementation()
+        record = GameRecord(parse_sfen(KINGS).position)
+        candidates = legal_moves(record.current_position)
+        now = [0]
+        control = SearchControl(SearchBudget(1, 1), 0, now_ns=lambda: now[0])
+        original_inspect = mcts._inspect_after_move
+        inspect_calls = 0
+
+        def inspect_then_expire(position, repetition, plies):
+            nonlocal inspect_calls
+            inspect_calls += 1
+            if inspect_calls == 1:
+                return original_inspect(position, repetition, plies)
+            now[0] = 1_000_000
+            return (), mcts._PlayoutOutcome(
+                mcts.MctsPlayoutEndReason.NO_LEGAL_MOVE,
+                Side.SENTE,
+            )
+
+        with patch.object(mcts, "_inspect_after_move", side_effect=inspect_then_expire):
+            result = mcts.search_mcts(record, candidates[:1], random.Random(0), control)
+
+        self.assertEqual(inspect_calls, 2)
+        self.assertEqual(result.interruption, SearchSignal.STOP)
+        self.assertEqual(result.root_stats[0].visits, 0)
+        self.assertEqual(result.root_stats[0].score_total, 0)
+        self.assertEqual(result.completed_playouts, ())
+
     def test_uses_fixed_playout_limit_and_records_half_point(self):
         """固定seedの非終局仮対局を256手で0.5点の打ち切りとして数える。
 

@@ -257,6 +257,8 @@ def _run_iteration(
             repetition = tracker.add_position(next_position)
             plies += 1
             next_moves, outcome = _inspect_after_move(next_position, repetition, plies)
+            if signal := _stopped(control):
+                return _IterationResult(None, signal)
             child = _Node(next_position, move, next_moves, outcome)
             node.children.append(child)
             path.append(child)
@@ -290,6 +292,8 @@ def _run_iteration(
         repetition = tracker.add_position(next_position)
         plies += 1
         moves, outcome = _inspect_after_move(next_position, repetition, plies)
+        if signal := _stopped(control):
+            return _IterationResult(None, signal)
         position = next_position
 
     return _IterationResult(outcome, None, tuple(path))
