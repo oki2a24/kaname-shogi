@@ -2,7 +2,7 @@
 
 ## 現在地（2026-11-13、MCTS比較CLI実装・検証済み）
 
-佐藤・高橋「モンテカルロ木探索によるコンピュータ将棋」（2008年版）の全体学習と理解確認を終え、現行q2/q4との接続としてMCTS単独と静止探索併用を同じ一手時間で比較する案を本人が承認した。設計書・実装計画も明示承認済み。Task 1〜3の実装・検証、一手10ms・先後入替え2局の短いCLI確認、成果物readerへの再読込を終えた。最終レビューで見つかった終局調査中の期限切れ試行の誤集計を、回帰テストを先行して修正し全体1,206テストで確認した。静止探索境界テスト不足のMinor 1件は保留記録した。本人の別承認でlocal mainへfast-forward統合し、統合先でも1,206テストとRuffを確認した。push、長時間比較、通常CLI・USI接続は未実施で、短い確認から棋力・勝率は判断しない。学習回答、合意、実施結果と限界は[学習記録](learning/mcts-qsearch-comparison.md)、[設計](plans/2026-11-12-mcts-qsearch-comparison-design.md)、[実装計画](plans/2026-11-12-mcts-qsearch-comparison-implementation-plan.md)を参照。
+佐藤・高橋「モンテカルロ木探索によるコンピュータ将棋」（2008年版）の全体学習と理解確認を終え、現行q2/q4との接続としてMCTS単独と静止探索併用を同じ一手時間で比較する案を本人が承認した。設計書・実装計画も明示承認済み。Task 1〜3の実装・検証、一手10ms・先後入替え2局の短いCLI確認、成果物readerへの再読込を終えた。最終レビューで見つかった終局調査中の期限切れ試行の誤集計を、回帰テストを先行して修正し全体1,206テストで確認した。静止探索境界テスト不足のMinor 1件は保留記録した。本人の別承認でlocal mainへfast-forward統合し、統合先でも1,206テストとRuffを確認した。最後の理解確認では期限切れの未完了試行を訪問数・得点に加えないと回答した。push、長時間比較、通常CLI・USI接続は未実施で、短い確認から棋力・勝率は判断しない。学習回答、合意、実施結果と限界は[学習記録](learning/mcts-qsearch-comparison.md)、[設計](plans/2026-11-12-mcts-qsearch-comparison-design.md)、[実装計画](plans/2026-11-12-mcts-qsearch-comparison-implementation-plan.md)を参照。
 
 作業場所は `/Users/oki2a24/kaname-shogi`、現在のブランチは `main`。MCTS作業ブランチ`codex/mcts-qsearch-comparison`は別途承認後にlocal mainへfast-forward統合し、削除した。開始時HEADは`e9b7d398`、`origin/main`は`5b770af2`。学習記録・設計・計画文書を `4c47031e`、Task 1を `5d11af1a`、Task 2を`ec3d4689`、Task 3改訂計画を`15ef556a`、比較CLI実装を`60e8a887`、期限切れ試行修正を`660d3ee2`にコミット済み。統合後の全体1,206テスト・Ruffは成功。local mainはremoteへpushしていない。既存の未追跡比較データと保全物は保持し、再開時は現在のHEAD・Git状態と未追跡物を照合する。
 
