@@ -249,3 +249,8 @@ USI新値後の未知値保持（計画タスク4の1項目のみ、main取り�
 探索停止・途中結果の実装計画だけの開始資料は[新セッション引き継ぎ](handover-search-stop-implementation-plan.md)。引き継ぎは準備時点の履歴。現在の実装・統合承認段階は[再開案内](resume.md)、検証とレビューは[学習・作成記録](learning/search-stop-implementation-plan.md)を参照する。
 
 入力並行処理・USI接続は計画承認後に実装開始済み。[計画案](plans/2026-10-12-input-concurrency-usi-implementation-plan.md)、[学習・作成記録](learning/input-concurrency-usi-plan.md)、現在の承認段階は[再開案内](resume.md)を参照する。開始時の背景は[引き継ぎ](handover-input-concurrency-usi-plan.md)に保持する。
+
+## 研究A
+
+- [玉の危険度と勝率曲線の学習記録](learning/king-unsafety-research.md)
+- [既存の玉周辺安全度を勝率曲線で検証する計画](plans/2026-12-03-king-unsafety-research.md)
