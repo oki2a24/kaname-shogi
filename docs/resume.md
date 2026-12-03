@@ -1,8 +1,8 @@
 # 学習・開発の再開案内
 
-## 現在地（2026-12-03、研究Aの計画承認待ち）
+## 現在地（2026-12-03、研究Aの棋譜集計待ち）
 
-学習順は **A → B → C**。[研究Aの学習記録](learning/king-unsafety-research.md)と[設計・実装計画案](plans/2026-12-03-king-unsafety-research.md)を参照する。次は本人による計画の明示承認。
+学習順は **A → B → C**。[研究Aの学習記録](learning/king-unsafety-research.md)と[承認済みの設計・実装計画](plans/2026-12-03-king-unsafety-research.md)を参照する。次は条件を固定した検証用棋譜の集計。
 
 ## 2026-11-13のMCTS比較CLI統合時点（履歴）
 
