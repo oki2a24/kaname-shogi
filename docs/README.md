@@ -254,3 +254,7 @@ USI新値後の未知値保持（計画タスク4の1項目のみ、main取り�
 
 - [玉の危険度と勝率曲線の学習記録](learning/king-unsafety-research.md)
 - [既存の玉周辺安全度を勝率曲線で検証する計画](plans/2026-12-03-king-unsafety-research.md)
+
+## 研究B
+
+- [棋譜から評価項目の重みを学ぶための引き継ぎ](handover-evaluation-weight-research.md)
