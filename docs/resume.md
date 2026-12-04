@@ -1,8 +1,8 @@
 # 学習・開発の再開案内
 
-## 現在地（2026-12-03、研究Aの実装・棋譜集計済み、main取り込み承認待ち）
+## 現在地（2026-12-04、研究Aのmain取り込み・検証済み）
 
-学習順は **A → B → C**。[研究Aの学習記録](learning/king-unsafety-research.md)と[承認済みの設計・実装計画](plans/2026-12-03-king-unsafety-research.md)を参照する。研究Aの集計と結果の照合を作業ブランチで完了した。次は本人によるmain取り込みの承認。
+学習順は **A → B → C**。[研究Aの学習記録](learning/king-unsafety-research.md)と[承認済みの設計・実装計画](plans/2026-12-03-king-unsafety-research.md)を参照する。研究Aは本人承認のもとローカルmainへ取り込み、全体テストと棋譜の再集計を確認した。次は研究Aの最後の理解確認。
 
 ## 2026-11-13のMCTS比較CLI統合時点（履歴）
 
