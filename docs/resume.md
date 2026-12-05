@@ -1,8 +1,8 @@
 # 学習・開発の再開案内
 
-## 現在地（2026-12-04、研究A完了、研究Bの学習開始待ち）
+## 現在地（2026-12-05、研究A完了、研究Bの学習中）
 
-学習順は **A → B → C**。[研究Aの学習記録](learning/king-unsafety-research.md)と[承認済みの設計・実装計画](plans/2026-12-03-king-unsafety-research.md)を参照する。研究Aは本人承認のもとローカルmainへ取り込み、全体テストと棋譜の再集計を確認した。最後の理解確認も完了した。次は新しいチャットで[研究Bの再開用プロンプト](handover-evaluation-weight-research.md#再開用プロンプト)から始める。
+学習順は **A → B → C**。[研究Aの学習記録](learning/king-unsafety-research.md)と[承認済みの設計・実装計画](plans/2026-12-03-king-unsafety-research.md)を参照する。研究Aは本人承認のもとローカルmainへ取り込み、全体テストと棋譜の再集計を確認した。最後の理解確認も完了した。[研究Bの学習記録](learning/evaluation-weight-research.md)に第1〜10問の回答と補足を記録した。次は重みの尺度と損失の関係を扱う。
 
 ## 2026-11-13のMCTS比較CLI統合時点（履歴）
 
