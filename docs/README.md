@@ -259,4 +259,5 @@ USI新値後の未知値保持（計画タスク4の1項目のみ、main取り�
 
 - [棋譜から評価項目の重みを学ぶための引き継ぎ](handover-evaluation-weight-research.md)
 - [研究Bの学習記録](learning/evaluation-weight-research.md)
-- [玉周辺安全度の重み学習の設計案](plans/2026-12-09-evaluation-weight-research-design.md)
+- [玉周辺安全度の重み学習の承認済み設計](plans/2026-12-09-evaluation-weight-research-design.md)
+- [玉周辺安全度の重み学習の実装計画](plans/2026-12-09-evaluation-weight-research-implementation-plan.md)
