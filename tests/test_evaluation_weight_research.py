@@ -123,3 +123,214 @@ class WeightResearchTest(unittest.TestCase):
         """詰み以外の終局でも既存の終局値を維持する。"""
         # why: 係数の更新で終局値を通常の静的評価へ変えてしまう誤りを検出する。
         self.assertEqual(Leaf(terminal=(0, -2)).score(8), (0, -2))
+
+
+class ResearchInputTest(unittest.TestCase):
+    """棋譜の入口と選択・最終評価の集計を検証する。"""
+
+    def test_manifest_validates_count_split_and_duplicates(self):
+        """名前順の分割、元データのハッシュ、重複を確認する。"""
+        # why: ファイルの列挙順や別名コピーで用途が変わる誤りを検出する。
+        from hashlib import sha256
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from kaname_shogi.evaluation_weight_research import load_games
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory)
+            with self.assertRaisesRegex(ValueError, "96"):
+                load_games(source)
+            for index in reversed(range(96)):
+                (source / f"{index:02}.csa").write_text(str(index), encoding="utf-8")
+
+            def game(text):
+                if text == "invalid":
+                    raise ValueError("不正手")
+                return SimpleNamespace(record=SimpleNamespace(moves=(text,)))
+
+            with patch(
+                "kaname_shogi.evaluation_weight_research.read_game", side_effect=game
+            ):
+                games = load_games(source)
+                self.assertEqual(len(games), 96)
+                for at, group in (
+                    (0, "training"),
+                    (47, "training"),
+                    (48, "selection"),
+                    (71, "selection"),
+                    (72, "final"),
+                    (95, "final"),
+                ):
+                    self.assertEqual(games[at].name, f"{at:02}.csa")
+                    self.assertEqual(games[at].group, group)
+                self.assertEqual(games[0].sha256, sha256(b"0").hexdigest())
+                (source / "95.csa").write_text("0", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "重複"):
+                    load_games(source)
+                (source / "95.csa").write_text("invalid", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "95.csa: 不正手"):
+                    load_games(source)
+
+    def test_samples_are_before_21_and_91_and_convert_moves(self):
+        """棋譜の手数を着手前局面に対応づけ、駒打ちと成りを保つ。"""
+        # why: 一手ずれや棋譜データ型と合法手の不一致を検出する。
+        from types import SimpleNamespace
+
+        from kaname_shogi.evaluation_weight_research import sampled_moves
+        from kaname_shogi.game_record import RecordedDrop, RecordedMove
+        from kaname_shogi.model import BasicPieceType, Square
+        from kaname_shogi.move import BoardMove, DropMove
+
+        start, end = Square(7, 4), Square(7, 3)
+        move = RecordedMove(start, end, True)
+        drop = RecordedDrop(BasicPieceType.PAWN, end)
+        moves = [move] * 91
+        moves[90] = drop
+        record = SimpleNamespace(moves=moves, iter_positions=lambda: iter(range(92)))
+        samples = list(sampled_moves(record))
+        self.assertEqual([position for position, _ in samples], list(range(20, 91, 10)))
+        self.assertEqual(samples[0][1], BoardMove(start, end, True))
+        self.assertEqual(samples[-1][1], DropMove(BasicPieceType.PAWN, end))
+
+    def test_selection_and_paired_final_comparison(self):
+        """候補選択の同点処理と最終評価の両方向の差を確認する。"""
+        # why: 最終評価で候補を選び直したり同じ着手を両側一致に誤算したりしない。
+        from kaname_shogi.evaluation_weight_research import Update, summarize
+
+        zero, safe = (Leaf(),), (Leaf(safety=1),)
+        always_matches = ((safe, zero), 0)
+        branches = ((Leaf(material=1),), (Leaf(safety=7),))
+        loses_match = (branches, 0)
+        changes_to_match = (branches, 1)
+        history = [Update(1, 2, 2, 1, 2)]
+        output = summarize(history, [loses_match], [loses_match])
+        self.assertEqual(output["weight"], 1)
+        output = summarize(
+            history,
+            [(((Leaf(material=1),), (Leaf(safety=7),)), 1)],
+            [loses_match, always_matches, changes_to_match],
+        )
+        self.assertEqual(output["weight"], 2)
+        self.assertEqual(output["final"]["baseline_only"], 1)
+        self.assertEqual(output["final"]["selected_only"], 1)
+        self.assertEqual(output["final"]["positions"], 3)
+        self.assertEqual(
+            summarize(
+                [*history, Update(2, 3, 2, 0, 2)],
+                [changes_to_match],
+                [always_matches],
+            )["weight"],
+            2,
+        )
+        with self.assertRaisesRegex(ValueError, "候補選択"):
+            summarize(history, [], [always_matches])
+        with self.assertRaisesRegex(ValueError, "最終評価"):
+            summarize(history, [always_matches], [])
+
+    def test_cli_failure_does_not_write_json(self):
+        """棋譜96件がそろわない場合は非ゼロ終了する。"""
+        # why: 入力不足で標準出力に部分的な集計を出さないことを実入口で確認する。
+        import subprocess
+        import sys
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "kaname_shogi.evaluation_weight_research",
+                    directory,
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("96件", result.stderr)
+
+    def test_sample_uses_replayed_positions_and_excludes_forced_move(self):
+        """再生した着手と局面を探索へ渡し、一択の局面を除く。"""
+        # why: 抽出・棋譜着手の照合・分母からの除外が同じ局面に作用することを確かめる。
+        from unittest.mock import patch
+
+        from kaname_shogi.evaluation_weight_research import (
+            InputGame,
+            SampleCounts,
+            collect_examples,
+            sampled_moves,
+        )
+        from kaname_shogi.win_curves import read_game
+
+        body = (
+            "+7776FU\n-3334FU\n"
+            + ("+2838HI\n-8272HI\n+3828HI\n-7282HI\n" * 4)
+            + "+2838HI\n-8272HI\n+3828HI\n"
+        )
+        record = read_game("PI\n+\n" + body).record
+        [(position, move)] = sampled_moves(record)
+        self.assertEqual(position.side_to_move, record.position_at(20).side_to_move)
+        self.assertEqual(
+            position.board.piece_at(move.source),
+            record.position_at(20).board.piece_at(move.source),
+        )
+        counts = SampleCounts()
+        game = InputGame("test.csa", "digest", "training", record)
+        with patch(
+            "kaname_shogi.evaluation_weight_research.collect_candidates",
+            return_value=((move,), ((Leaf(),),)),
+        ):
+            self.assertEqual(list(collect_examples([game], counts)), [])
+        self.assertEqual(
+            (counts.missing_ply, counts.single_move, counts.usable), (7, 1, 0)
+        )
+
+    def test_experiment_uses_distinct_groups_in_order(self):
+        """係数更新、候補選択、最終評価を別の対局で実行する。"""
+        # why: 区分の混入や、最終評価を使った係数選択を検出する。
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from kaname_shogi.evaluation_weight_research import InputGame, run
+
+        games = [
+            InputGame(group, "digest", group, SimpleNamespace(moves=range(21)))
+            for group in ("training", "selection", "final")
+        ]
+        # 学習と候補選択では2以上を支持し、最終評価では1の方だけが一致する。
+        branches = ((Leaf(material=1),), (Leaf(safety=7),))
+        answers = [(branches, index) for index in (1, 1, 0)]
+        samples = [
+            (game.name, answer) for game, answer in zip(games, answers, strict=True)
+        ]
+        moves = ("first", "second")
+
+        def sample(record):
+            index = next(
+                index for index, game in enumerate(games) if game.record is record
+            )
+            name, (_, expected) = samples[index]
+            yield name, moves[expected]
+
+        module = "kaname_shogi.evaluation_weight_research"
+        with (
+            patch(f"{module}.load_games", return_value=games),
+            patch(f"{module}.sampled_moves", side_effect=sample),
+            patch(
+                f"{module}.collect_candidates", return_value=(moves, branches)
+            ) as search,
+        ):
+            result = run(Path("unused"))
+        self.assertEqual(
+            [call.args[0] for call in search.call_args_list],
+            ["training", "selection", "final"],
+        )
+        self.assertEqual(result["updates"][0]["pairs"], 1)
+        self.assertEqual(result["weight"], 2)
+        self.assertEqual(result["final"]["baseline_only"], 1)
+        self.assertEqual(result["final"]["selected_matches"], 0)
