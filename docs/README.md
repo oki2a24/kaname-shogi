@@ -257,6 +257,7 @@ USI新値後の未知値保持（計画タスク4の1項目のみ、main取り�
 
 ## 研究C
 
+- [学習に使う局面の重みの学習記録](learning/training-position-weight-research.md)
 - [学習に使う局面の重みの引き継ぎ](handover-training-position-weight-research.md)
 
 ## 研究B
