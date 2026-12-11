@@ -13,6 +13,48 @@ from kaname_shogi.evaluation_weight_research import (
 class WeightResearchTest(unittest.TestCase):
     """小さな探索末尾と損失の例を手計算で検証する。"""
 
+    def test_weighted_learning_preserves_uniform_and_counts_pairs(self):
+        """局面の重みを全比較に反映し、均等条件の履歴を保つ。"""
+        # why: 重みを無視する実装や、重み倍の比較組数を返す実装を検出する。
+        from kaname_shogi import evaluation_weight_research as research
+
+        favorable = ((Leaf(safety=1), Leaf()), (Leaf(safety=1), Leaf()))
+        unfavorable = ((Leaf(), Leaf(safety=1)),) * 3
+        uniform = research.learn_weighted(lambda _: ((favorable, 1), (unfavorable, 1)))
+        self.assertEqual(uniform, research.learn(lambda _: favorable + unfavorable))
+        history, reason = research.learn_weighted(
+            lambda _: ((favorable, 3), (unfavorable, 1))
+        )
+        self.assertEqual(history, [research.Update(1, 1, 6, 6, 5)])
+        self.assertEqual(reason, "unchanged")
+        with self.assertRaisesRegex(ValueError, "比較組"):
+            research.learn_weighted(lambda _: (((), 3),))
+
+    def test_training_sample_retains_source_plies(self):
+        """進行度に元の棋譜の着手済み手数と総手数を使う。"""
+        # why: 採取した局面の番号や、着手後の手数を使う誤りを検出する。
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from kaname_shogi import evaluation_weight_research as research
+        from kaname_shogi.game_record import RecordedMove
+        from kaname_shogi.model import Square
+        from kaname_shogi.move import BoardMove
+
+        start, end = Square(7, 4), Square(7, 3)
+        recorded = RecordedMove(start, end, False)
+        record = SimpleNamespace(
+            moves=[recorded] * 91, iter_positions=lambda: iter(range(92))
+        )
+        moves = (BoardMove(start, end, False), BoardMove(end, start, False))
+        game = research.InputGame("sample.csa", "digest", "training", record)
+        with patch.object(
+            research, "collect_candidates", return_value=(moves, ((Leaf(),), (Leaf(),)))
+        ):
+            samples = list(research.collect_samples([game], research.SampleCounts()))
+        self.assertEqual((samples[0].ply, samples[0].total_plies), (20, 91))
+        self.assertEqual((samples[-1].ply, samples[-1].total_plies), (90, 91))
+
     def test_reply_minimizes_original_side_score(self):
         """相手は元の手番の評価を最小にする応手を選ぶ。"""
         # why: 重みの変更で応手が替わり、同点では先の応手を維持する。
@@ -42,6 +84,7 @@ class WeightResearchTest(unittest.TestCase):
         pairs = ((zero, zero), (safe, zero))
         self.assertEqual(update_weight(pairs, 3), (3, 1))
         self.assertEqual(update_weight(pairs, 0), (1, 1))
+        self.assertEqual(update_weight(pairs, 9), (1, 1))
 
     def test_empty_training_is_rejected(self):
         """比較組がない場合に係数を選ばない。"""
@@ -74,8 +117,8 @@ class WeightResearchTest(unittest.TestCase):
             with self.subTest(reason=reason):
                 pairs = Mock(return_value=((Leaf(), Leaf()),))
                 with patch(
-                    "kaname_shogi.evaluation_weight_research.update_weight",
-                    side_effect=[(weight, 1) for weight in sequence],
+                    "kaname_shogi.evaluation_weight_research._update_weight",
+                    side_effect=[(weight, [1] * 9) for weight in sequence],
                 ):
                     history, actual_reason = learn(pairs)
                 self.assertEqual(actual_reason, reason)
@@ -315,12 +358,12 @@ class ResearchInputTest(unittest.TestCase):
                 index for index, game in enumerate(games) if game.record is record
             )
             name, (_, expected) = samples[index]
-            yield name, moves[expected]
+            yield 20, name, moves[expected]
 
         module = "kaname_shogi.evaluation_weight_research"
         with (
             patch(f"{module}.load_games", return_value=games),
-            patch(f"{module}.sampled_moves", side_effect=sample),
+            patch(f"{module}._sampled_moves_with_ply", side_effect=sample),
             patch(
                 f"{module}.collect_candidates", return_value=(moves, branches)
             ) as search,

@@ -45,15 +45,27 @@ def update_weight(
     pairs: tuple[tuple[Leaf, Leaf], ...], current: int
 ) -> tuple[int, int]:
     """固定末尾の合計損失を最小にする係数と損失を返す。"""
-    if not pairs:
-        raise ValueError("学習に使える比較組がありません")
-    losses = [sum(pair_loss(a, b, weight) for a, b in pairs) for weight in range(9)]
-    weight = min(range(9), key=lambda value: (losses[value], value != current, value))
-    return weight, losses[weight]
+    updated, losses = _update_weight(((pairs, 1),), current)
+    return updated, losses[updated]
 
 
 type Candidates = tuple[tuple[Leaf, ...], ...]
 type Pairs = tuple[tuple[Leaf, Leaf], ...]
+type WeightedPairs = tuple[tuple[Pairs, int], ...]
+
+
+def _update_weight(groups: WeightedPairs, current: int) -> tuple[int, list[int]]:
+    if not any(pairs for pairs, _ in groups):
+        raise ValueError("学習に使える比較組がありません")
+    losses = [
+        sum(
+            multiplier * sum(pair_loss(a, b, weight) for a, b in pairs)
+            for pairs, multiplier in groups
+        )
+        for weight in range(9)
+    ]
+    updated = min(range(9), key=lambda value: (losses[value], value != current, value))
+    return updated, losses
 
 
 def training_pairs(candidates: Candidates, recorded: int, weight: int) -> Pairs:
@@ -81,14 +93,21 @@ class Update:
 
 def learn(get_pairs: Callable[[int], Pairs]) -> tuple[list[Update], str]:
     """係数1から開始し、係数と停止理由を含む更新履歴を返す。"""
+    return learn_weighted(lambda weight: ((get_pairs(weight), 1),))
+
+
+def learn_weighted(
+    get_groups: Callable[[int], WeightedPairs],
+) -> tuple[list[Update], str]:
+    """各局面の比較組と正の重みを受け取り、係数更新履歴と停止理由を返す。"""
     weight = 1
     visited = {weight}
     history = []
     for _ in range(5):
-        pairs = get_pairs(weight)
-        updated, loss = update_weight(pairs, weight)
-        loss_before = sum(pair_loss(a, b, weight) for a, b in pairs)
-        history.append(Update(weight, updated, loss_before, loss, len(pairs)))
+        groups = get_groups(weight)
+        updated, losses = _update_weight(groups, weight)
+        pairs = sum(len(group) for group, _ in groups)
+        history.append(Update(weight, updated, losses[weight], losses[updated], pairs))
         if updated == weight:
             return history, "unchanged"
         if updated in visited:
@@ -166,18 +185,36 @@ def load_games(directory: Path) -> tuple[InputGame, ...]:
 
 def sampled_moves(record: GameRecord) -> Iterator[tuple[Position, Move]]:
     """棋譜に存在する21〜91手目のうち10手間隔で、着手前局面と手を返す。"""
+    for _, position, move in _sampled_moves_with_ply(record):
+        yield position, move
+
+
+def _sampled_moves_with_ply(record: GameRecord) -> Iterator[tuple[int, Position, Move]]:
     for index, (position, move) in enumerate(
         zip(record.iter_positions(), record.moves, strict=False)
     ):
         if index not in _SAMPLE_PLIES:
             continue
         if isinstance(move, RecordedMove):
-            yield position, BoardMove(move.source, move.destination, move.promote)
+            yield (
+                index,
+                position,
+                BoardMove(move.source, move.destination, move.promote),
+            )
         else:
-            yield position, DropMove(move.piece_type, move.destination)
+            yield index, position, DropMove(move.piece_type, move.destination)
 
 
 type Example = tuple[Candidates, int]
+
+
+@dataclass(frozen=True)
+class TrainingSample:
+    """比較用の末尾局面と棋譜手の添字、着手済み手数と棋譜全体の着手数を持つ。"""
+
+    example: Example
+    ply: int
+    total_plies: int
 
 
 @dataclass
@@ -194,11 +231,19 @@ def collect_examples(
     games: Iterable[InputGame], counts: SampleCounts
 ) -> Iterator[Example]:
     """区分の局面を順に探索し、除外理由をcountsに加算する。"""
+    for sample in collect_samples(games, counts):
+        yield sample.example
+
+
+def collect_samples(
+    games: Iterable[InputGame], counts: SampleCounts
+) -> Iterator[TrainingSample]:
+    """採取した比較局面と進行度の材料を返し、採取・除外件数を加算する。"""
     for game in games:
         counts.missing_ply += sum(
             index >= len(game.record.moves) for index in _SAMPLE_PLIES
         )
-        for position, recorded in sampled_moves(game.record):
+        for ply, position, recorded in _sampled_moves_with_ply(game.record):
             moves, candidates = collect_candidates(position)
             if recorded not in moves:
                 raise ValueError(f"{game.name}: 棋譜の手が合法手にありません")
@@ -211,7 +256,9 @@ def collect_examples(
                 counts.training_terminal += 1
                 continue
             counts.usable += 1
-            yield candidates, moves.index(recorded)
+            yield TrainingSample(
+                (candidates, moves.index(recorded)), ply, len(game.record.moves)
+            )
 
 
 def _matches(example: Example, weight: int) -> bool:
