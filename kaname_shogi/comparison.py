@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import game_search
 from .comparison_seeds import SeedPlan
+from .evaluation_weight_research import choose_research_move
 from .game_record import GameRecord
 from .model import Position, Side
 from .move import BoardMove, DropMove, Move
@@ -25,6 +26,11 @@ _MCTS_POLICIES = frozenset(
         MoveSelectionPolicy.MCTS_QUIESCENCE,
     }
 )
+
+
+_RESEARCH_SAFETY_WEIGHTS = {
+    MoveSelectionPolicy[f"RESEARCH_C_SAFETY_{weight}"]: weight for weight in range(9)
+}
 
 
 @dataclass(frozen=True)
@@ -604,6 +610,10 @@ def run_game(
                     selected = mcts_result.move
                     quiescence_stats = (None, None, None)
                 mcts_stats = _mcts_move_stats(mcts_result, quiescence_stats)
+            elif policy in _RESEARCH_SAFETY_WEIGHTS:
+                selected = choose_research_move(
+                    current_position, _RESEARCH_SAFETY_WEIGHTS[policy]
+                )
             else:
                 selected = game_search.choose_move(
                     current_position.copy(), candidates, policy, rng_by_side[side]
@@ -729,39 +739,7 @@ def summarize(
     perpetual_check_losses = {Side.SENTE: 0, Side.GOTE: 0}
     pair_game_numbers: dict[int, set[int]] = {}
     incomplete_pairs: set[int] = set()
-    policies = tuple(
-        policy
-        for policy in MoveSelectionPolicy
-        if policy
-        not in (
-            MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2,
-            MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4,
-            MoveSelectionPolicy.MATERIAL_ROOK_MOBILITY,
-            MoveSelectionPolicy.MATERIAL_KING_SAFETY_MATERIAL_ONLY,
-            MoveSelectionPolicy.MATERIAL_KING_SAFETY,
-            MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE_MATERIAL_ONLY,
-            MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
-            MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
-            MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
-            MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
-            MoveSelectionPolicy.MCTS,
-            MoveSelectionPolicy.MCTS_QUIESCENCE,
-        )
-    )
-    for policy in (
-        MoveSelectionPolicy.MATERIAL_ROOK_MOBILITY,
-        MoveSelectionPolicy.MATERIAL_KING_SAFETY_MATERIAL_ONLY,
-        MoveSelectionPolicy.MATERIAL_KING_SAFETY,
-        MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE_MATERIAL_ONLY,
-        MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
-        MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
-        MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
-        MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
-        MoveSelectionPolicy.MCTS,
-        MoveSelectionPolicy.MCTS_QUIESCENCE,
-    ):
-        if policy in {config.baseline, config.candidate}:
-            policies += (policy,)
+    policies = _summary_policy_order(config)
     policy_times: dict[MoveSelectionPolicy, list[int]] = {
         policy: [] for policy in policies
     }
@@ -859,6 +837,46 @@ def summarize(
     return summary
 
 
+def _summary_policy_order(config: ComparisonConfig) -> tuple[MoveSelectionPolicy, ...]:
+    """比較writerとreaderで共有する方式別集計の順を返す。"""
+    policies = tuple(
+        policy
+        for policy in MoveSelectionPolicy
+        if policy
+        not in (
+            MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2,
+            MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4,
+            MoveSelectionPolicy.MATERIAL_ROOK_MOBILITY,
+            MoveSelectionPolicy.MATERIAL_KING_SAFETY_MATERIAL_ONLY,
+            MoveSelectionPolicy.MATERIAL_KING_SAFETY,
+            MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE_MATERIAL_ONLY,
+            MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
+            MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
+            MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
+            MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
+            MoveSelectionPolicy.MCTS,
+            MoveSelectionPolicy.MCTS_QUIESCENCE,
+            *_RESEARCH_SAFETY_WEIGHTS,
+        )
+    )
+    for policy in (
+        MoveSelectionPolicy.MATERIAL_ROOK_MOBILITY,
+        MoveSelectionPolicy.MATERIAL_KING_SAFETY_MATERIAL_ONLY,
+        MoveSelectionPolicy.MATERIAL_KING_SAFETY,
+        MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE_MATERIAL_ONLY,
+        MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
+        MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
+        MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
+        MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
+        MoveSelectionPolicy.MCTS,
+        MoveSelectionPolicy.MCTS_QUIESCENCE,
+        *_RESEARCH_SAFETY_WEIGHTS,
+    ):
+        if policy in {config.baseline, config.candidate}:
+            policies += (policy,)
+    return policies
+
+
 _POLICY_NAMES = {
     MoveSelectionPolicy.RANDOM: "random",
     MoveSelectionPolicy.MATERIAL: "material",
@@ -875,6 +893,10 @@ _POLICY_NAMES = {
     MoveSelectionPolicy.TWO_PLY_MATERIAL: "two-ply-material",
     MoveSelectionPolicy.FOUR_PLY_FULL_WIDTH: "full-width-4",
     MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA: "alpha-beta-4",
+    **{
+        policy: f"research-c-depth2-safety-{weight}"
+        for policy, weight in _RESEARCH_SAFETY_WEIGHTS.items()
+    },
 }
 
 

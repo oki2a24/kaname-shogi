@@ -29,6 +29,7 @@ from .comparison import (
     MctsMoveStats,
     MoveTiming,
     ScheduledGame,
+    _summary_policy_order,
     board_terminal,
     make_schedule,
     repetition_terminal,
@@ -450,46 +451,6 @@ def analysis_checkpoint_manifest(
             Path(source_root) / "kaname_shogi"
         ),
     }
-
-
-def _summary_policy_order(
-    config: ComparisonConfig,
-) -> tuple[MoveSelectionPolicy, ...]:
-    """比較summaryの既存順序で方式別計時keyを返す。"""
-    policies = tuple(
-        policy
-        for policy in MoveSelectionPolicy
-        if policy
-        not in (
-            MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2,
-            MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4,
-            MoveSelectionPolicy.MATERIAL_ROOK_MOBILITY,
-            MoveSelectionPolicy.MATERIAL_KING_SAFETY_MATERIAL_ONLY,
-            MoveSelectionPolicy.MATERIAL_KING_SAFETY,
-            MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE_MATERIAL_ONLY,
-            MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
-            MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
-            MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
-            MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
-            MoveSelectionPolicy.MCTS,
-            MoveSelectionPolicy.MCTS_QUIESCENCE,
-        )
-    )
-    for policy in (
-        MoveSelectionPolicy.MATERIAL_ROOK_MOBILITY,
-        MoveSelectionPolicy.MATERIAL_KING_SAFETY_MATERIAL_ONLY,
-        MoveSelectionPolicy.MATERIAL_KING_SAFETY,
-        MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE_MATERIAL_ONLY,
-        MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
-        MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V0,
-        MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1,
-        MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
-        MoveSelectionPolicy.MCTS,
-        MoveSelectionPolicy.MCTS_QUIESCENCE,
-    ):
-        if policy in {config.baseline, config.candidate}:
-            policies += (policy,)
-    return policies
 
 
 def _summarize_analysis_game(

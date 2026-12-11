@@ -261,13 +261,25 @@ def collect_samples(
             )
 
 
-def _matches(example: Example, weight: int) -> bool:
-    candidates, recorded = example
-    chosen = max(
+def _best_index(candidates: Candidates, weight: int) -> int:
+    return max(
         range(len(candidates)),
         key=lambda index: choose_reply(candidates[index], weight).score(weight),
     )
-    return chosen == recorded
+
+
+def choose_research_move(position: Position, weight: int) -> Move | None:
+    """研究Bと同じ深さ2の評価で合法手を選び、候補がなければNoneを返す。
+
+    元局面を変更しない。係数は安全度に適用し、同点は合法手順の先頭を選ぶ。
+    """
+    moves, candidates = collect_candidates(position)
+    return moves[_best_index(candidates, weight)] if moves else None
+
+
+def _matches(example: Example, weight: int) -> bool:
+    candidates, recorded = example
+    return _best_index(candidates, weight) == recorded
 
 
 def summarize(

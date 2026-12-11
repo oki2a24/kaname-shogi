@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import movegen
 from .comparison import (
+    _RESEARCH_SAFETY_WEIGHTS,
     ComparisonConfig,
     ComparisonPosition,
     GameEndReason,
@@ -61,6 +62,7 @@ _POLICIES = {
     "two-ply-material": movegen.MoveSelectionPolicy.TWO_PLY_MATERIAL,
     "full-width-4": movegen.MoveSelectionPolicy.FOUR_PLY_FULL_WIDTH,
     "alpha-beta-4": movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA,
+    **{_policy_name(policy): policy for policy in _RESEARCH_SAFETY_WEIGHTS},
 }
 _MCTS_POLICY_SET = frozenset(
     {
@@ -602,6 +604,8 @@ def _mcts_stats_payload(stats: MctsMoveStats | None) -> dict[str, object]:
 
 def _policy_parameters(policy: movegen.MoveSelectionPolicy) -> dict[str, object]:
     """方式の実効評価値をconditions v2用の値として返す。"""
+    if policy in _RESEARCH_SAFETY_WEIGHTS:
+        return {"depth": 2, "material": 10, "safety": _RESEARCH_SAFETY_WEIGHTS[policy]}
     if policy is movegen.MoveSelectionPolicy.MATERIAL_ROOK_MOBILITY:
         return {"material": 10, "mobility": 1, "mate_priority": True}
     if policy is movegen.MoveSelectionPolicy.MATERIAL_KING_SAFETY_MATERIAL_ONLY:
