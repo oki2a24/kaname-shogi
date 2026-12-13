@@ -55,6 +55,7 @@ MCTS研究の全体学習と接続設計・実装計画の承認を終え、MCTS
 - [ShogiHome接続手順書](shogihome-connection-guide.md)、[接続用スキル](../.agents/skills/shogihome-connection/SKILL.md)
 - [Python品質検査](knowledge/python-quality-checks.md)、[テストの検出力と範囲の点検](knowledge/test-coverage-review.md)
 - [方向性](02-project-direction.md)、[次テーマ候補](next-topics.md)
+- [プロジェクトの方向性の見直しへの引き継ぎ](handover-project-direction-review.md)
 - [文書更新ガイド](documentation-guide.md)
 
 ## テーマ・学習回別索引
