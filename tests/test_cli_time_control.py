@@ -187,7 +187,9 @@ class CliTimeControlTests(unittest.TestCase):
 
         def create_control(budget, started_ns, *, now_ns):
             events.append("control")
-            self.assertEqual((budget, started_ns), (SearchBudget(30, 60), 123_000_000))
+            self.assertEqual(
+                (budget, started_ns), (SearchBudget(225, 450), 123_000_000)
+            )
             return original_control(budget, started_ns, now_ns=now_ns)
 
         def search(search_position, policy, rng, control):
@@ -297,10 +299,10 @@ class CliTimeControlTests(unittest.TestCase):
                 Side.GOTE,
                 120_000_000_000,
                 120000,
-                SearchBudget(6000, 12000),
+                SearchBudget(21000, 42000),
             ),
             (Side.SENTE, 999999, 0, SearchBudget(21000, 28000)),
-            (Side.SENTE, 1000000, 1, SearchBudget(0, 0)),
+            (Side.SENTE, 1000000, 1, SearchBudget(21000, 28001)),
         )
         original_control = SearchControl
         original_budget = cli.calculate_search_budget

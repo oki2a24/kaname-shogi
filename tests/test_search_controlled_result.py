@@ -38,6 +38,7 @@ class ControlledResultTests(unittest.TestCase):
         empty = IterationResult(1, SearchResult((0, 0), None, 1, None), 1)
         for state, move, last in (
             (C.COMPLETE, "B", record),
+            (C.STOPPED, "B", record),
             (C.NO_LEGAL_MOVE, None, None),
             (C.STOPPED, "A", None),
             (C.STOPPED, "B", record),
@@ -49,12 +50,19 @@ class ControlledResultTests(unittest.TestCase):
             value = R(state, move, last)
             self.assertEqual((value.completion, value.move), (state, move))
             self.assertIs(value.last_completed, last)
+        # 通常停止で中断深さの評価済み最善手が完了記録と異なる
+        # 場合は、部分評価の採用として明示した場合だけ許す。
+        partial = R(C.STOPPED, "A", record, used_evaluated_partial=True)
+        self.assertTrue(partial.used_evaluated_partial)
+        with self.assertRaises(ValueError):
+            R(C.STOPPED, "A", record)
+        with self.assertRaises(ValueError):
+            R(C.COMPLETE, "B", record, used_evaluated_partial=True)
         for state, move, last in (
             (C.COMPLETE, "A", record),
             (C.COMPLETE, "B", None),
             (C.COMPLETE, None, empty),
             (C.STOPPED, None, None),
-            (C.STOPPED, "A", record),
             (C.QUIESCENCE_LIMIT, None, None),
             (
                 C.QUIESCENCE_LIMIT,
@@ -71,15 +79,22 @@ class ControlledResultTests(unittest.TestCase):
                 R(state, move, last)
 
     def test_interruption_has_no_evaluation_and_is_frozen(self):
-        """中断値を評価へ混ぜる欄と後から理由を書き換える経路を設けない。
+        """中断値は評価値を持たず、評価済み最善手だけを運ぶ。
 
-        仮の評価・手・訪問数を持たせる設計変更を検出する。
+        仮の評価・訪問数を持たせる設計変更と、抑制時に手が
+        漏れる変更を検出する。best_moveは中断深さで評価が
+        完了した根候補の最善手であり、未評価の手ではない。
         """
         from dataclasses import FrozenInstanceError
 
         value = SearchInterrupted(SearchSignal.STOP)
         for field in ("score", "move", "visited_nodes", "evaluate"):
             self.assertFalse(hasattr(value, field))
+        self.assertIsNone(value.best_move)
+        partial = SearchInterrupted(SearchSignal.STOP, "B")
+        self.assertEqual(partial.best_move, "B")
+        with self.assertRaises(ValueError):
+            SearchInterrupted(SearchSignal.SUPPRESS, "B")
         with self.assertRaises(FrozenInstanceError):
             value.reason = SearchSignal.SUPPRESS
 

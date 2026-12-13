@@ -146,11 +146,27 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
             "elapsed_seconds": round(time.monotonic() - started, 3),
         }
     end = next((e for e in reversed(events) if e.get("event") == "game_end"), {})
+    candidate_turns = [
+        e
+        for e in events
+        if e.get("event") == "turn_result"
+        and e.get("policy") == str(task["candidate_policy"])
+        and e.get("applied")
+    ]
     depths = [
         int(str(e["completed_depth"]))
-        for e in events
-        if e.get("event") == "turn_result" and e.get("completed_depth") is not None
+        for e in candidate_turns
+        if e.get("completed_depth") is not None
     ]
+    move_sources: dict[str, int] = {}
+    depth_counts: dict[str, int] = {}
+    for e in candidate_turns:
+        source = str(e.get("move_source"))
+        move_sources[source] = move_sources.get(source, 0) + 1
+        depth_key = (
+            "none" if e.get("completed_depth") is None else str(e["completed_depth"])
+        )
+        depth_counts[depth_key] = depth_counts.get(depth_key, 0) + 1
     return {
         **task,
         "outcome": classify_outcome(end, candidate_side),
@@ -163,6 +179,9 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
             round(sum(depths) / len(depths), 3) if depths else None
         ),
         "completed_depth_max": max(depths) if depths else None,
+        "candidate_moves": len(candidate_turns),
+        "candidate_move_sources": move_sources,
+        "candidate_completed_depths": depth_counts,
     }
 
 

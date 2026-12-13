@@ -739,6 +739,40 @@ class GameSearchTests(unittest.TestCase):
         self.assertIsNone(detailed.completed_depth)
         self.assertTrue(detailed.used_fallback)
 
+    def test_evaluated_partial_is_not_reported_as_fallback(self):
+        """評価済み部分採用を予備手と混同せず出所を示す。
+
+        部分採用を合法予備手として誤記し、深さ完了率の
+        測定を歪める変更を検出する。
+        """
+        policy = self.new_policy("TWO_PLY_ALPHA_BETA_LV1")
+        move = BoardMove(Square(9, 1), Square(8, 1), False)
+        result = ControlledSearchResult(
+            ControlledCompletion.STOPPED,
+            move,
+            None,
+            used_evaluated_partial=True,
+        )
+        with (
+            patch.object(
+                game_search.shogi,
+                "make_controlled_operations",
+                return_value=object(),
+            ),
+            patch.object(
+                game_search.iterative_deepening,
+                "search_controlled",
+                return_value=result,
+            ),
+        ):
+            detailed = game_search.search_move_detailed(
+                kings_only(Side.SENTE), policy, object(), object()
+            )
+        self.assertEqual(detailed.response.move, move)
+        self.assertFalse(detailed.used_fallback)
+        self.assertTrue(detailed.used_partial)
+        self.assertIsNone(detailed.completed_depth)
+
     def test_q_policies_use_distinct_leaf_limits_and_legacy_adapter_once(self):
         """q2/q4は指定上限を使い旧入口は同じ探索結果を一度だけ変換する。
 

@@ -385,6 +385,7 @@ class CliGameLogTests(unittest.TestCase):
                 4,
                 False,
                 "completed_iteration",
+                False,
             ),
             (
                 "legacy_detail_unknown",
@@ -394,6 +395,7 @@ class CliGameLogTests(unittest.TestCase):
                 None,
                 None,
                 "unknown",
+                False,
             ),
             (
                 "stopped_after_iteration",
@@ -403,6 +405,7 @@ class CliGameLogTests(unittest.TestCase):
                 2,
                 False,
                 "completed_iteration",
+                False,
             ),
             (
                 "quiescence_limit_after_iteration",
@@ -412,6 +415,7 @@ class CliGameLogTests(unittest.TestCase):
                 2,
                 False,
                 "completed_iteration",
+                False,
             ),
             (
                 "quiescence_limit_fallback",
@@ -421,6 +425,7 @@ class CliGameLogTests(unittest.TestCase):
                 None,
                 True,
                 "legal_fallback",
+                False,
             ),
             (
                 "stopped_fallback",
@@ -430,6 +435,17 @@ class CliGameLogTests(unittest.TestCase):
                 None,
                 True,
                 "legal_fallback",
+                False,
+            ),
+            (
+                "stopped_evaluated_partial",
+                SearchCompletion.INTERRUPTED,
+                move,
+                ControlledCompletion.STOPPED,
+                1,
+                False,
+                "evaluated_partial",
+                True,
             ),
             (
                 "no_legal_move",
@@ -439,6 +455,7 @@ class CliGameLogTests(unittest.TestCase):
                 None,
                 False,
                 "none",
+                False,
             ),
             (
                 "suppressed",
@@ -448,6 +465,7 @@ class CliGameLogTests(unittest.TestCase):
                 None,
                 False,
                 "none",
+                False,
             ),
         )
         q2 = MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2
@@ -459,6 +477,7 @@ class CliGameLogTests(unittest.TestCase):
             depth,
             fallback,
             source,
+            partial,
         ) in cases:
             with self.subTest(case=label):
                 detailed = GameSearchResult(
@@ -466,6 +485,7 @@ class CliGameLogTests(unittest.TestCase):
                     search_state,
                     depth,
                     fallback,
+                    partial,
                 )
                 events = []
                 answers = (detailed, EOFError) if candidate is not None else (detailed,)

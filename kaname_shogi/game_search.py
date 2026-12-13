@@ -56,6 +56,7 @@ class GameSearchResult:
     responseは既存の移動候補と完了状態を保持する。search_completionと
     completed_depthは四手制御探索の内部終了状態・最後の完了深さ。
     used_fallbackは完了反復なしの合法予備手を使った場合にTrue。
+    used_partialは中断深さで評価済みの最善手を使った場合にTrue。
     副作用なし。positionや乱数を変更しない。
     一手評価方式には探索深さ・予備手情報がないため、その三欄はNoneとする。
     """
@@ -64,6 +65,7 @@ class GameSearchResult:
     search_completion: ControlledCompletion | None
     completed_depth: int | None
     used_fallback: bool | None
+    used_partial: bool = False
 
 
 def _pruning_for(policy: movegen.MoveSelectionPolicy) -> bool:
@@ -175,12 +177,14 @@ def search_move_detailed(
         result.completion
         in (ControlledCompletion.STOPPED, ControlledCompletion.QUIESCENCE_LIMIT)
         and result.last_completed is None
+        and not result.used_evaluated_partial
     )
     return GameSearchResult(
         response,
         result.completion,
         None if result.last_completed is None else result.last_completed.depth,
         used_fallback,
+        result.used_evaluated_partial,
     )
 
 

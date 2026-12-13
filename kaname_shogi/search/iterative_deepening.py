@@ -123,7 +123,9 @@ def search_controlled[N, M](
     副作用: 同じ開始局面とcontrolでoperationsを呼ぶ。操作例外はそのまま伝播する。
     前提・設計理由: operationsは元局面を変更せず、準備と再調査の合法手が一致する。
     反復・予備手・停止結果の組み立ては共通化し、指定深さ探索の方式だけを切り替える。
-    目標で次の深さを始めず、上限・stop中断は最新完了手または予備手を返す。
+    目標で次の深さを始めず、通常停止の中断は中断深さで評価済みの
+    最善手、なければ最新完了手、それもなければ予備手を返す。
+    静止探索上限では部分採用せず、最新完了手または予備手を返す。
     完了確定後の通常停止で記録を取り消さず、返却直前の抑制では手をなしにする。
     準備のSTOPや手あり準備後の根の手なしは契約違反としてValueError。
     on_iterationは開始した各反復の終了結果を一度受ける観測操作。開始前停止には呼ばず、
@@ -134,6 +136,8 @@ def search_controlled[N, M](
     method = alpha_beta if pruning else minimax
     last: IterationResult[M] | None = None
 
+    used_partial = False
+
     def finish(
         completion: ControlledCompletion, move: M | None
     ) -> ControlledSearchResult[M]:
@@ -141,7 +145,13 @@ def search_controlled[N, M](
             completion = ControlledCompletion.SUPPRESSED
         if completion is ControlledCompletion.SUPPRESSED:
             move = None
-        return ControlledSearchResult(completion, move, last)
+        return ControlledSearchResult(
+            completion,
+            move,
+            last,
+            used_evaluated_partial=used_partial
+            and completion is ControlledCompletion.STOPPED,
+        )
 
     prepared = operations.prepare(node, control)
     if isinstance(prepared, SearchInterrupted):
@@ -173,6 +183,11 @@ def search_controlled[N, M](
                 if record.reason is SearchSignal.SUPPRESS
                 else ControlledCompletion.STOPPED
             )
+            if record.best_move is not None:
+                # 中断深さで評価済みの最善手を、浅い完了手や
+                # 未評価の予備手より優先する。
+                move = record.best_move
+                used_partial = True
             break
         if isinstance(record, QuiescenceLimit):
             completion = ControlledCompletion.QUIESCENCE_LIMIT

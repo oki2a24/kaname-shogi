@@ -586,7 +586,15 @@ class QuiescenceBoundaryTests(unittest.TestCase):
                     control,
                 )
 
-                self.assertEqual(result, SearchInterrupted(signal))
+                # A候補の評価は完了しているため、通常停止では
+                # 評価済み最善手として運ばれる。抑制では漏らさない。
+                self.assertEqual(
+                    result,
+                    SearchInterrupted(
+                        signal,
+                        "A" if signal is SearchSignal.STOP else None,
+                    ),
+                )
                 self.assertEqual(calls, ["A"])
 
     def test_quiescence_limit_is_a_frozen_marker_without_a_score(self):

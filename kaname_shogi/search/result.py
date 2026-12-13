@@ -40,18 +40,24 @@ class IterationResult[M]:
 
 
 @dataclass(frozen=True)
-class SearchInterrupted:
-    """通常停止または抑制の理由だけを持つ、不変な中断データ。
+class SearchInterrupted[M]:
+    """通常停止または抑制の理由と、評価済み最善手を持つ不変な中断データ。
 
-    引数reasonはSTOP/SUPPRESSのみ。不正値はValueError、副作用はない。
-    評価・手・訪問数を持たず、未完了値の採点利用を防ぐ。
+    引数reasonはSTOP/SUPPRESSのみ。best_moveは中断した深さで評価が
+    完了した根候補の中の最善手で、評価済み候補がなければNone。
+    評価値・訪問数は持たず、未完了値の採点利用を防ぐ。抑制時は
+    手を漏らさないためbest_moveを持てない。不正値はValueError、
+    副作用はない。
     """
 
     reason: SearchSignal
+    best_move: M | None = None
 
     def __post_init__(self) -> None:
         if self.reason not in (SearchSignal.STOP, SearchSignal.SUPPRESS):
             raise ValueError("中断理由はSTOPまたはSUPPRESSが必要です")
+        if self.reason is SearchSignal.SUPPRESS and self.best_move is not None:
+            raise ValueError("抑制の中断は最善手を持てません")
 
 
 @dataclass(frozen=True)
@@ -77,14 +83,17 @@ class ControlledCompletion(Enum):
 class ControlledSearchResult[M]:
     """終了状態・応答候補・最後の完了記録を保持する不変データ。
 
-    引数は終了状態と手、IterationResultまたはNone。組合せ不正はValueError。
-    完了・停止・静止探索上限の手は記録があれば一致し、SUPPRESSEDは手なし。
+    引数は終了状態と手、IterationResultまたはNone、部分評価採用の有無。
+    組合せ不正はValueError。完了・静止探索上限の手は記録があれば一致する。
+    通常停止では中断深さで評価済みの最善手が記録の手と異なってよく、
+    その場合はused_evaluated_partialがTrueになる。SUPPRESSEDは手なし。
     副作用なし。合法性と要求深さの一致は探索側の前提であり、ここでは検査しない。
     """
 
     completion: ControlledCompletion
     move: M | None
     last_completed: IterationResult[M] | None
+    used_evaluated_partial: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.completion, ControlledCompletion):
@@ -100,7 +109,13 @@ class ControlledSearchResult[M]:
             valid = self.move is not None
             if self.completion is ControlledCompletion.COMPLETE:
                 valid = valid and last is not None
-            if last is not None:
-                valid = valid and self.move == last.result.move
+            if last is not None and self.move != last.result.move:
+                # 完了記録と異なる手は、部分評価の採用として
+                # 明示された通常停止の場合だけ許す。
+                valid = valid and self.completion is ControlledCompletion.STOPPED
+                valid = valid and self.used_evaluated_partial
+        if self.used_evaluated_partial:
+            valid = valid and self.completion is ControlledCompletion.STOPPED
+            valid = valid and self.move is not None
         if not valid:
             raise ValueError("終了状態と応答手・完了記録の組合せが不正です")

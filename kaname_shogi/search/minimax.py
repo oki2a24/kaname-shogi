@@ -39,7 +39,7 @@ def search_controlled[N, M](
 
     引数: nodeとdepthはsearchと同じ契約、operationsはprepareを含む制御付き操作、
     controlは呼出し元が所有する一回分の停止制御、preferred_moveは任意の合法な根の手。
-    戻り値: 完了時はSearchResult。通常中断または静止探索上限時は、評価や手のない専用値。
+    戻り値: 完了時はSearchResult。通常中断時は評価済み根候補の最善手を持ちうる専用値、静止探索上限時は手のない専用値。
     副作用: nodeを変更せず、operationsを呼ぶ。停止確認・時計確認はcontrolへ委譲し、
     操作例外を変換せず伝える。prepareは呼ばない。
     前提・設計理由: depthはboolを除く0以上の整数。全幅探索では根候補を刈らないため、

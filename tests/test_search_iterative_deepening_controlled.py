@@ -699,3 +699,115 @@ class ControlledIterativeTests(unittest.TestCase):
             SearchControl(None, 0),
         )
         self.assert_record(r, C.COMPLETE, r.move, 2, (0, 0), 13)
+
+
+class PartialBestMoveTests(unittest.TestCase):
+    """中断時に評価済み根候補の最善手を返す契約を確認する。"""
+
+    def _tree(self):
+        # 根候補A=1, B=5, C=3（深さ1）。予備手は生成順のA。
+        return TreeNode(
+            "root",
+            children=(
+                ("A", TreeNode("A", (0, 1))),
+                ("B", TreeNode("B", (0, 5))),
+                ("C", TreeNode("C", (0, 3))),
+            ),
+        )
+
+    def test_interrupted_first_depth_returns_best_evaluated_move(self):
+        """深さ1中断でも評価済み候補の最善手を返し予備手へ落ちない。
+
+        評価が完了した候補を中断確認で捨て、最初の合法手へ
+        落ちる非対称を検出する。B評価後に期限を越える。
+        """
+        clock = [0]
+        base = controlled_operations()
+
+        def advance(node, move, control):
+            # C候補へ進む時点で期限を越える。A・Bは評価済み。
+            if node.label == "root" and move == "C":
+                clock[0] = 20_000_000
+            return base.advance(node, move, control)
+
+        control = SearchControl(SearchBudget(10, 10), 0, now_ns=lambda: clock[0])
+        result = iterative.search_controlled(
+            self._tree(), 2, replace(base, advance=advance), control
+        )
+        self.assertEqual(result.completion, C.STOPPED)
+        self.assertEqual(result.move, "B")
+        self.assertIsNone(result.last_completed)
+        self.assertTrue(result.used_evaluated_partial)
+
+    def test_interrupted_without_evaluated_candidate_keeps_fallback(self):
+        """評価済み候補がなければ従来どおり予備手を返す。
+
+        部分評価の採用が、未評価の手を最善手と誤認する
+        変更になっていないことを検出する。
+        """
+        clock = [0]
+        base = controlled_operations()
+
+        def evaluate(node):
+            clock[0] = 20_000_000
+            return base.evaluate(node)
+
+        # A評価で期限を越えるが、A自体は評価済みなのでAが返る。
+        # ここでは根調査前に期限切れとして候補0件を作る。
+        clock[0] = 20_000_000
+        control = SearchControl(SearchBudget(10, 10), 0, now_ns=lambda: clock[0])
+        result = iterative.search_controlled(
+            self._tree(), 2, replace(base, evaluate=evaluate), control
+        )
+        self.assertEqual(result.completion, C.STOPPED)
+        self.assertEqual(result.move, "A")
+        self.assertFalse(result.used_evaluated_partial)
+
+    def test_partial_second_depth_overrides_greedy_first_depth(self):
+        """深さ2中断時は評価済みの深さ2最善手を深さ1の手より優先する。
+
+        深さ1の貪欲な手へ落ちる落下先の非対称を検出する。
+        深さ1はA=5でA、深さ2はA=-2・B=1でBが最善。
+        """
+        clock = [0]
+        base = controlled_operations()
+        root_advances = []
+
+        def advance(node, move, control):
+            # 深さ2でC候補へ進む時点で期限を越える。
+            # 深さ1の根候補はA・B・C、深さ2は優先手Aから始まる。
+            if node.label == "root":
+                root_advances.append(move)
+                if root_advances == ["A", "B", "C", "A", "B", "C"]:
+                    clock[0] = 20_000_000
+            return base.advance(node, move, control)
+
+        def branch(label, score, values):
+            return TreeNode(
+                label,
+                (0, score),
+                False,
+                tuple(
+                    (str(i), TreeNode(f"{label}{i}", (0, value)))
+                    for i, value in enumerate(values)
+                ),
+            )
+
+        tree = TreeNode(
+            "root",
+            children=(
+                ("A", branch("A", 5, (1, -2))),
+                ("B", branch("B", 3, (2, 1))),
+                ("C", branch("C", 4, (0, 0))),
+            ),
+        )
+        control = SearchControl(SearchBudget(10, 10), 0, now_ns=lambda: clock[0])
+        result = iterative.search_controlled(
+            tree, 2, replace(base, advance=advance), control
+        )
+        self.assertEqual(result.completion, C.STOPPED)
+        self.assertEqual(result.move, "B")
+        self.assertIsNotNone(result.last_completed)
+        self.assertEqual(result.last_completed.depth, 1)
+        self.assertEqual(result.last_completed.result.move, "A")
+        self.assertTrue(result.used_evaluated_partial)

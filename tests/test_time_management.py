@@ -204,9 +204,11 @@ class TimeManagementTests(unittest.TestCase):
         default = tm.TimeManagementConfig(20, Fraction(2), Fraction(3, 4), 2000)
         cases = [
             (default, 600000, 30000, 30000, 60000),
-            (default, 60000, 30000, 3000, 6000),
-            (default, 10000, 30000, 500, 1000),
-            (default, 1, 30000, 0, 0),
+            (default, 60000, 10000, 6000, 12000),
+            (default, 1000, 10000, 6000, 9000),
+            (default, 60000, 30000, 21000, 42000),
+            (default, 10000, 30000, 21000, 38000),
+            (default, 1, 30000, 21000, 28001),
             (default, 0, 30000, 21000, 28000),
             (default, 0, 1999, 0, 0),
             (default, 0, 2000, 0, 0),
@@ -299,7 +301,7 @@ class TimeManagementTests(unittest.TestCase):
         config = tm.load_time_management_config()
         for _ in range(3):
             result = tm.calculate_search_budget(60000, 30000, config)
-            self.assertEqual((result.target_ms, result.maximum_ms), (3000, 6000))
+            self.assertEqual((result.target_ms, result.maximum_ms), (21000, 42000))
             self.assertEqual(config.allocation_turns, 20)
         with self.assertRaises(FrozenInstanceError):
             result.target_ms = 1

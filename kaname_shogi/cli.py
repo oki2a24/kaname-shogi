@@ -633,6 +633,8 @@ def _run_computer_turn(
         if result.move is None
         else "unknown"
         if detailed.completed_depth is None and detailed.used_fallback is None
+        else "evaluated_partial"
+        if detailed.used_partial
         else "legal_fallback"
         if detailed.used_fallback
         else "completed_iteration"

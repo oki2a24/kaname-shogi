@@ -136,7 +136,7 @@ class UsiFourPlyIntegrationTests(unittest.TestCase):
         """
         clock_cases = (
             ("b", "go btime 600000 wtime 120000 byoyomi 30000", 30000, 60000),
-            ("w", "go btime 600000 wtime 120000 byoyomi 30000", 6000, 12000),
+            ("w", "go btime 600000 wtime 120000 byoyomi 30000", 21000, 42000),
             ("b", "go", None, None),
             ("b", "go btime 0 wtime 0", 0, 0),
         )

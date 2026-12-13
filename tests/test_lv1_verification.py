@@ -102,3 +102,86 @@ class ClassifyOutcomeTest(unittest.TestCase):
         self.assertEqual(v.CLOCK_SETTINGS.byoyomi_ms, 10_000)
         self.assertEqual(v.OPENING_RANDOM_PLIES, 8)
         self.assertEqual(v.WORKERS, 4)
+
+
+class CandidateAggregationTest(unittest.TestCase):
+    def test_candidate_move_sources_and_depths_are_counted(self) -> None:
+        """候補側の手の出所と完了深さ内訳を集計することを確認する。
+
+        検出したい誤り: 相手側や共通序盤の手を候補側へ混入させる、
+        部分採用を予備手や完了反復へ誤分類する集計ミス。
+        """
+        from unittest.mock import patch
+
+        from kaname_shogi import lv1_verification as v
+
+        def fake_run_game(*, event_sink, **_kwargs):
+            for event in (
+                # 共通序盤（RANDOM）は候補側に数えない。
+                {
+                    "event": "turn_result",
+                    "policy": "RANDOM",
+                    "applied": True,
+                    "completed_depth": None,
+                    "move_source": "unknown",
+                },
+                {
+                    "event": "turn_result",
+                    "policy": "TWO_PLY_ALPHA_BETA_LV1",
+                    "applied": True,
+                    "completed_depth": 2,
+                    "move_source": "completed_iteration",
+                },
+                {
+                    "event": "turn_result",
+                    "policy": "TWO_PLY_ALPHA_BETA_LV1",
+                    "applied": True,
+                    "completed_depth": 1,
+                    "move_source": "evaluated_partial",
+                },
+                {
+                    "event": "turn_result",
+                    "policy": "TWO_PLY_ALPHA_BETA_LV1",
+                    "applied": True,
+                    "completed_depth": None,
+                    "move_source": "legal_fallback",
+                },
+                # 相手側は数えない。
+                {
+                    "event": "turn_result",
+                    "policy": "TWO_PLY_MATERIAL",
+                    "applied": True,
+                    "completed_depth": None,
+                    "move_source": "unknown",
+                },
+                {
+                    "event": "game_end",
+                    "status": "completed",
+                    "reason": "checkmate",
+                    "winner": "sente",
+                    "ply": 10,
+                },
+            ):
+                event_sink(event)
+
+        task = {
+            "game_id": "x",
+            "card": "c",
+            "pair_index": 0,
+            "seed": 1,
+            "candidate_side": "sente",
+            "candidate_policy": "TWO_PLY_ALPHA_BETA_LV1",
+            "opponent_policy": "TWO_PLY_MATERIAL",
+        }
+        with patch.object(v, "run_game", side_effect=fake_run_game):
+            record = v._play_one_game(task)
+        self.assertEqual(record["outcome"], "win")
+        self.assertEqual(record["candidate_moves"], 3)
+        self.assertEqual(
+            record["candidate_move_sources"],
+            {"completed_iteration": 1, "evaluated_partial": 1, "legal_fallback": 1},
+        )
+        self.assertEqual(
+            record["candidate_completed_depths"],
+            {"2": 1, "1": 1, "none": 1},
+        )

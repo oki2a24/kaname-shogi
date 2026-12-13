@@ -171,14 +171,21 @@ def calculate_search_budget(
         ValueError: 時計が非負整数でない場合。boolも拒否する。
     前提条件・設計理由:
         先後に応じた自分側時計の選択は呼出し側の責務。正の持ち時間は固定
-        分母で先に切捨て、0の場合のみ秒読み配分に切替える。分数と整数だけで
-        計算し、1ms未満を切捨てる。結果は応答時間内の完了保証ではない。
+        分母で先に切捨てる。秒読みは毎手回復するため、持ち時間が残っていても
+        秒読みだけの場合の目標を下限とする（残り時間だけで配分すると、
+        秒読みで持続可能な思考時間を使えず探索が読み切れないため）。
+        分数と整数だけで計算し、1ms未満を切捨てる。
+        結果は応答時間内の完了保証ではない。
     """
     for key, value in (("remaining_ms", remaining_ms), ("byoyomi_ms", byoyomi_ms)):
         if type(value) is not int or value < 0:
             raise ValueError(f"{key}は非負整数msが必要です")
+    byoyomi_maximum = max(0, byoyomi_ms - config.response_margin_ms)
+    byoyomi_target = (
+        byoyomi_maximum * config.byoyomi_target_ratio.numerator
+    ) // config.byoyomi_target_ratio.denominator
     if remaining_ms > 0:
-        basic_target = remaining_ms // config.allocation_turns
+        basic_target = max(remaining_ms // config.allocation_turns, byoyomi_target)
         clock_boundary = max(0, remaining_ms + byoyomi_ms - config.response_margin_ms)
         maximum = min(
             (basic_target * config.maximum_multiplier.numerator)
@@ -187,8 +194,6 @@ def calculate_search_budget(
         )
         target = min(basic_target, maximum)
     else:
-        maximum = max(0, byoyomi_ms - config.response_margin_ms)
-        target = (
-            maximum * config.byoyomi_target_ratio.numerator
-        ) // config.byoyomi_target_ratio.denominator
+        maximum = byoyomi_maximum
+        target = byoyomi_target
     return SearchBudget(target, maximum)

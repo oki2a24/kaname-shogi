@@ -54,7 +54,9 @@ def search_controlled[N, M](
     """同じ再帰本体で制御付き指定深さ探索を行う内部操作。
 
     深さはboolを除く0以上、制御は呼出し元の一回分。目標・初手保護を適用しない。
-    完了した根の値だけを公開し、中断に評価を付けず返す。元局面を変更せず故障を伝播。
+    完了した根の値だけを公開し、中断に評価値を付けず返す。中断時点で
+    評価が完了した根候補があれば、その最善手をbest_moveとして運ぶ。
+    元局面を変更せず故障を伝播。
     """
     return _search(
         node, depth, operations, control, pruning=pruning, preferred_move=preferred_move
@@ -115,35 +117,53 @@ def _search[N, M](
                 leaf_result = operations.search_leaf(
                     current, inspected, lower, upper, control
                 )
-                if stopped := interrupted():
-                    return stopped
                 if isinstance(leaf_result, (SearchInterrupted, QuiescenceLimit)):
                     return leaf_result
+                # 評価が完了した候補は、直後の停止確認で捨てない。
+                # 停止は次の候補を始める前の確認で効く。
+                # ただし根自体の評価（深さ0）は候補ではないため、
+                # 評価後の停止を従来どおり中断として返す。
+                if root and (stopped := interrupted()):
+                    return stopped
                 return leaf_result, None
             score = operations.evaluate(current)
-            if stopped := interrupted():
+            if root and (stopped := interrupted()):
                 return stopped
             return score, None
         best: Score | None = None
         selected: M | None = None
+
+        def partial(stopped: SearchInterrupted) -> SearchInterrupted:
+            # 根で評価済み候補があれば、その最善手を中断へ運ぶ。
+            # 未評価の予備手へ落ちる非対称をなくすためである。
+            if root and stopped.reason is SearchSignal.STOP:
+                if selected is None and stopped.best_move is None:
+                    return stopped
+                # 操作側が付けたbest_moveは照合できないため使わず、
+                # 根で評価済みのselectedだけを運ぶ。
+                return SearchInterrupted(stopped.reason, selected)
+            return stopped
+
         for move in moves:
             if stopped := interrupted():
-                return stopped
+                return partial(stopped)
             advanced = operations.advance(current, move, control)
             if isinstance(advanced, SearchInterrupted):
-                return advanced
+                return partial(advanced)
             if stopped := interrupted():
-                return stopped
+                return partial(stopped)
             child = visit(advanced.node, remaining - 1, lower, upper)
-            if isinstance(child, (SearchInterrupted, QuiescenceLimit)):
+            if isinstance(child, SearchInterrupted):
+                return partial(child)
+            if isinstance(child, QuiescenceLimit):
                 return child
-            if stopped := interrupted():
-                return stopped
             value, _ = child
             if root and not pruning:
                 root_scores.append((move, value))
             if best is None or (value > best if inspected.maximizing else value < best):
                 best, selected = value, move
+            if stopped := interrupted():
+                return partial(stopped)
             if pruning:
                 if inspected.maximizing:
                     lower = best if lower is None else max(lower, best)

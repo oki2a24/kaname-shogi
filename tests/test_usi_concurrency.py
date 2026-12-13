@@ -205,7 +205,7 @@ h.send("go", 200); assert h.output.get(timeout=1) == "bestmove 7c7d"
 h.send("go btime 0 wtime 0", 300); assert h.output.get(timeout=1) == "bestmove 7c7d"
 h.send("quit"); h.finish()
 assert not h.errors, h.errors
-assert [c._maximum_ns for c in controls] == [12000000100, None, 300]
+assert [c._maximum_ns for c in controls] == [42000000100, None, 300]
 assert len({id(c) for c in controls}) == 3
 assert len({id(p) for p in positions}) == 3
 assert rngs[0] is rngs[1] is rngs[2]

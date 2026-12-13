@@ -1289,8 +1289,8 @@ class UsiClockConnectionTests(unittest.TestCase):
         base = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL"
         for command, side, expected in (
             (f"position sfen {base} b - 17", Side.SENTE, (30000, 60000)),
-            (f"position sfen {base} w - 17", Side.GOTE, (6000, 12000)),
-            ("position startpos moves 7g7f", Side.GOTE, (6000, 12000)),
+            (f"position sfen {base} w - 17", Side.GOTE, (21000, 42000)),
+            ("position startpos moves 7g7f", Side.GOTE, (21000, 42000)),
         ):
             with self.subTest(command=command):
                 config = self.config()
@@ -1379,10 +1379,10 @@ class UsiClockConnectionTests(unittest.TestCase):
         self.assertEqual(
             budgets,
             [
-                SearchBudget(6000, 12000),
+                SearchBudget(21000, 42000),
                 None,
                 SearchBudget(0, 0),
-                SearchBudget(6000, 12000),
+                SearchBudget(21000, 42000),
             ],
         )
         self.assertEqual(len(outputs), 4)

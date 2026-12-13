@@ -47,7 +47,7 @@ class ControlledAlphaBetaTests(unittest.TestCase):
             self.assertIsNone(r.root_scores)
 
     def test_inspect_advance_and_recursive_interrupt_propagate(self):
-        """各段の中断値を同一のまま伝え、後続候補を調べない。
+        """各段の中断を伝え、後続候補を調べない。評価済み候補があれば最善手を運ぶ。
 
         空一覧化、適用成功化、子中断後の比較・候補継続を検出する。
         """
@@ -107,7 +107,11 @@ class ControlledAlphaBetaTests(unittest.TestCase):
                             advance=lambda node, move, control: advance(node, move),
                         )
                         r = alpha_beta.search_controlled(root, 2, ops, c)
-                        self.assertIs(r, interrupted)
+                        if reason is SearchSignal.STOP and slot != "A":
+                            # A候補は評価済みなので最善手として運ばれる。
+                            self.assertEqual(r, SearchInterrupted(reason, "A"))
+                        else:
+                            self.assertIs(r, interrupted)
                         self.assertEqual(
                             seen[-1],
                             ("inspect", slot + "0")
@@ -128,8 +132,13 @@ class ControlledAlphaBetaTests(unittest.TestCase):
                 r = alpha_beta.search_controlled(
                     root, depth, controlled_operations(seen), c
                 )
+                # 深さ1で候補Aの評価完了後に止まる確認点では、
+                # 評価済み最善手Aを運ぶ。
+                expected_best = "A" if (depth, checkpoint) == (1, 7) else None
                 self.assertEqual(
-                    r, SearchInterrupted(SearchSignal.STOP), (depth, checkpoint)
+                    r,
+                    SearchInterrupted(SearchSignal.STOP, expected_best),
+                    (depth, checkpoint),
                 )
                 self.assertLessEqual(c.calls, checkpoint)
                 if checkpoint == 1:
@@ -284,7 +293,9 @@ class ControlledAlphaBetaTests(unittest.TestCase):
             self.assertEqual(
                 r,
                 SearchInterrupted(
-                    SearchSignal.SUPPRESS if suppress else SearchSignal.STOP
+                    SearchSignal.SUPPRESS if suppress else SearchSignal.STOP,
+                    # 評価完了後の停止では評価済み候補Aを運ぶ。
+                    "A" if phase == "evaluate" and not suppress else None,
                 ),
             )
             expected = [("inspect", "root")]

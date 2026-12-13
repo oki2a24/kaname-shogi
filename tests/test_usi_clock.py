@@ -158,7 +158,7 @@ class UsiClockTests(unittest.TestCase):
                 "btime 600000 wtime 120000 byoyomi 30000",
                 Side.GOTE,
                 config,
-                SearchBudget(6000, 12000),
+                SearchBudget(21000, 42000),
             ),
             ("btime 600000 wtime 0", Side.GOTE, config, SearchBudget(0, 0)),
             (

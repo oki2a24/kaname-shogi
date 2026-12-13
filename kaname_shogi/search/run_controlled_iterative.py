@@ -92,7 +92,13 @@ def _format_result(
         ControlledCompletion.COMPLETE,
         ControlledCompletion.STOPPED,
     ):
-        move_origin = "完了結果" if result.last_completed is not None else "合法予備手"
+        move_origin = (
+            "評価済み部分採用"
+            if result.used_evaluated_partial
+            else "完了結果"
+            if result.last_completed is not None
+            else "合法予備手"
+        )
     else:
         move_origin = "該当なし"
 

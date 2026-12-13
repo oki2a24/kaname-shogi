@@ -213,6 +213,8 @@ def _format_result(
     result = diagnostic.result
     if result.move is None:
         move_origin = "該当なし"
+    elif result.used_evaluated_partial:
+        move_origin = "評価済み部分採用"
     elif result.last_completed is not None:
         move_origin = "最後に完了した通常深さの探索結果"
     else:
