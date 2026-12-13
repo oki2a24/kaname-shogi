@@ -42,6 +42,7 @@ class MoveSelectionPolicy(Enum):
     FOUR_PLY_ALPHA_BETA = auto()
     FOUR_PLY_ALPHA_BETA_Q2 = auto()
     FOUR_PLY_ALPHA_BETA_Q4 = auto()
+    FOUR_PLY_ALPHA_BETA_LV1 = auto()
     MATERIAL_ROOK_MOBILITY = auto()
     MATERIAL_KING_SAFETY_MATERIAL_ONLY = auto()
     MATERIAL_KING_SAFETY = auto()

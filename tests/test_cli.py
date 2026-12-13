@@ -215,6 +215,9 @@ class MoveSelectionPolicyMenuTests(unittest.TestCase):
             ("6", MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE),
             ("7", MoveSelectionPolicy.MATERIAL_PIECE_THREAT_V1),
             ("8", MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1),
+            ("9", MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2),
+            ("10", MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4),
+            ("11", MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1),
         )
         for value, expected in cases:
             outputs = []
@@ -238,6 +241,7 @@ class MoveSelectionPolicyMenuTests(unittest.TestCase):
                         "8: 一手評価：駒得＋狙われ駒の価値合計＋支えあり駒への低価値駒の利き（10M+U価値合計+V）、"
                         "9: 探索手数：αβ四手＋静止探索最大2手（q2）、"
                         "10: 探索手数：αβ四手＋静止探索最大4手（q4）、"
+                        "11: 探索手数：αβ最大4手＋Lv1手作り評価、"
                         "空入力: ランダム）:"
                     ],
                 )
@@ -321,7 +325,7 @@ class MoveSelectionPolicyMenuTests(unittest.TestCase):
         """
         outputs = []
         policy = self._choose_policy(
-            input_fn=ScriptedInput(["11", "2"]), output_fn=outputs.append
+            input_fn=ScriptedInput(["12", "2"]), output_fn=outputs.append
         )
 
         self.assertEqual(policy, MoveSelectionPolicy.MATERIAL)
@@ -337,7 +341,7 @@ class MoveSelectionPolicyMenuTests(unittest.TestCase):
         """
         outputs = []
         policy = self._choose_policy(
-            input_fn=ScriptedInput(["11", "1"]), output_fn=outputs.append
+            input_fn=ScriptedInput(["12", "1"]), output_fn=outputs.append
         )
         self.assertIs(policy, MoveSelectionPolicy.RANDOM)
         self.assertIn("エラー：表示された番号のいずれかで選んでください。", outputs)

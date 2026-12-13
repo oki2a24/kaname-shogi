@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from ..evaluation import material_balance
+from ..lv1_evaluation import evaluate_lv1
 from ..model import Position, Side
 from ..move import Move
 from ..movegen import (
@@ -26,31 +27,50 @@ from .quiescence import search as quiescence_search
 from .result import QuiescenceLimit, Score, SearchInterrupted
 
 
-def make_operations(perspective: Side) -> SearchOperations[Position, Move]:
+def make_operations(
+    perspective: Side, *, evaluation: str = "material"
+) -> SearchOperations[Position, Move]:
     """開始側perspectiveに視点を固定した将棋用操作セットを返す。
+
+    引数:
+        perspective: 静的評価を固定する開始側。
+        evaluation: 末端評価の種類。"material"は従来の駒得評価、
+            "lv1"は駒位置テーブル等の手作り評価（Lv1評価。数値の出所は
+            別プロジェクト shogi-ai-muse https://github.com/oki2a24/shogi-ai-muse
+            の最弱レベル「Lv1」で、詳細はlv1_evaluationモジュールを参照）。
 
     局面は引数として受け取り、元局面を変更しない。合法手生成と王手確認は
     既存規則へ委譲し、非終端の合法手を再利用する。履歴による終局は扱わない。
     各操作の例外は伝播し、探索時間制御や入出力を行わない。
     """
+    evaluation = _validate_evaluation(evaluation)
 
     def evaluate(position: Position) -> Score:
-        return _evaluate(position, perspective)
+        return _evaluate(position, perspective, evaluation)
 
     def inspect(position: Position) -> NodeInspection[Move]:
         moves = legal_moves(position)
-        return _inspection(position, moves, perspective)
+        return _inspection(position, moves, perspective, evaluation)
 
     return SearchOperations(inspect, position_after_move, evaluate)
 
 
-def _evaluate(position: Position, perspective: Side) -> Score:
+def _validate_evaluation(evaluation: str) -> str:
+    """評価名を検証してそのまま返す。未知の名前は構築時に拒否する。"""
+    if evaluation not in ("material", "lv1"):
+        raise ValueError("未知の評価名です")
+    return evaluation
+
+
+def _evaluate(position: Position, perspective: Side, evaluation: str) -> Score:
     """旧・制御付き操作に共通の開始側固定の静的評価。"""
+    if evaluation == "lv1":
+        return 0, evaluate_lv1(position, perspective)
     return 0, material_balance(position, perspective)
 
 
 def _inspection(
-    position: Position, moves: tuple[Move, ...], perspective: Side
+    position: Position, moves: tuple[Move, ...], perspective: Side, evaluation: str
 ) -> NodeInspection[Move]:
     """生成済みの手から開始側の役割と終端値を共通に決める。"""
     maximizing = position.side_to_move == perspective
@@ -59,7 +79,7 @@ def _inspection(
     score = (
         (-1 if maximizing else 1, 0)
         if is_in_check(position.board, position.side_to_move)
-        else _evaluate(position, perspective)
+        else _evaluate(position, perspective, evaluation)
     )
     return NodeInspection((), maximizing, score)
 
@@ -78,12 +98,15 @@ def make_controlled_operations(
     perspective: Side,
     *,
     counters: SearchCounters | None = None,
+    evaluation: str = "material",
 ) -> ControlledSearchOperations[Position, Move]:
     """開始側視点の将棋用制御付き操作セットを作る操作。
 
     引数:
         perspective: 静的評価を固定する開始側。
         counters: 通常のinspect入口を数える任意データ。Noneなら記録しない。
+        evaluation: 末端評価の種類。"material"（従来の駒得評価）または
+            "lv1"（駒位置テーブル等の手作り評価。make_operations参照）。
 
     戻り値:
         同じSearchControlで準備・合法手調査・遷移を行う操作セット。
@@ -91,11 +114,14 @@ def make_controlled_operations(
     副作用:
         操作セットの構築ではなし。使用時は任意計数だけを更新し、局面は変更しない。
     前提条件・設計理由:
+        評価名が未知なら操作セット構築時にValueErrorで拒否する。
         初回準備だけ通常停止を保護し、調査・遷移では目標を適用しない。
         予備手準備と合法手生成内部の試し局面は通常ノードとして数えず、
         実際にinspect操作へ入った回数だけを記録する。時計原点や予算を作らず、
         既存規則の完了／中断を別型へ変換し、故障はそのまま伝播する。
     """
+
+    evaluation = _validate_evaluation(evaluation)
 
     def prepare(
         position: Position, control: SearchControl
@@ -117,7 +143,7 @@ def make_controlled_operations(
         )
         if not result.completed:
             return _interrupted(control)
-        return _inspection(position, result.moves, perspective)
+        return _inspection(position, result.moves, perspective, evaluation)
 
     def advance(
         position: Position, move: Move, control: SearchControl
@@ -131,7 +157,7 @@ def make_controlled_operations(
         prepare,
         inspect,
         advance,
-        lambda position: _evaluate(position, perspective),
+        lambda position: _evaluate(position, perspective, evaluation),
     )
 
 

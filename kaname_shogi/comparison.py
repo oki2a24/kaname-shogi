@@ -846,6 +846,7 @@ def _summary_policy_order(config: ComparisonConfig) -> tuple[MoveSelectionPolicy
         not in (
             MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2,
             MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4,
+            MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1,
             MoveSelectionPolicy.MATERIAL_ROOK_MOBILITY,
             MoveSelectionPolicy.MATERIAL_KING_SAFETY_MATERIAL_ONLY,
             MoveSelectionPolicy.MATERIAL_KING_SAFETY,

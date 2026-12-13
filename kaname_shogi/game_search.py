@@ -34,6 +34,7 @@ _ONE_PLY_POLICIES = (
 )
 _FULL_WIDTH_POLICY = movegen.MoveSelectionPolicy.FOUR_PLY_FULL_WIDTH
 _ALPHA_BETA_POLICY = movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA
+_LV1_POLICY = movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1
 _QUIESCENCE_DEPTHS = {
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2: 2,
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4: 4,
@@ -61,7 +62,7 @@ def _pruning_for(policy: movegen.MoveSelectionPolicy) -> bool:
     """新方式をpruning値へ変換し、未知値を探索開始前に拒否する。"""
     if policy == _FULL_WIDTH_POLICY:
         return False
-    if policy == _ALPHA_BETA_POLICY:
+    if policy in (_ALPHA_BETA_POLICY, _LV1_POLICY):
         return True
     raise ValueError("未知の一手選択方針です")
 
@@ -91,7 +92,10 @@ def choose_move(
     pruning = _pruning_for(policy)
     if not moves:
         return None
-    operations = shogi.make_operations(position.side_to_move)
+    if policy == _LV1_POLICY:
+        operations = shogi.make_operations(position.side_to_move, evaluation="lv1")
+    else:
+        operations = shogi.make_operations(position.side_to_move)
     last = None
     for record in iterative_deepening.search(position, 4, operations, pruning=pruning):
         last = record
@@ -127,7 +131,12 @@ def search_move_detailed(
     additional_depth = _QUIESCENCE_DEPTHS.get(policy)
     if additional_depth is None:
         pruning = _pruning_for(policy)
-        operations = shogi.make_controlled_operations(position.side_to_move)
+        if policy == _LV1_POLICY:
+            operations = shogi.make_controlled_operations(
+                position.side_to_move, evaluation="lv1"
+            )
+        else:
+            operations = shogi.make_controlled_operations(position.side_to_move)
     else:
         pruning = True
         operations = shogi.make_quiescence_operations(

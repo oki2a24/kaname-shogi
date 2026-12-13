@@ -53,6 +53,7 @@ _MOVE_SELECTION_POLICY_NAMES = {
     MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA: "探索手数：αβ枝刈り（最大4手）",
     MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2: "探索手数：αβ四手＋静止探索最大2手（q2）",
     MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4: "探索手数：αβ四手＋静止探索最大4手（q4）",
+    MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1: "探索手数：αβ最大4手＋Lv1手作り評価",
     MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE: (
         "一手評価：駒得＋狙われ駒の枚数（10M+U枚数）"
     ),
@@ -161,7 +162,11 @@ def choose_move_selection_policy(
         1ならRANDOM、2なら一手評価10MのMATERIAL、3ならTWO_PLY_MATERIAL、
         4なら全幅四手、5ならαβ四手、9ならq2、10ならq4、6ならU枚数差を使う
         MATERIAL_UNDEFENDED_PIECE、7ならU枚数差+VのMATERIAL_PIECE_THREAT_V1、
-        8ならU価値合計差+VのMATERIAL_PIECE_THREAT_VALUE_V1。
+        8ならU価値合計差+VのMATERIAL_PIECE_THREAT_VALUE_V1、
+        11ならαβ最大4手＋Lv1手作り評価のFOUR_PLY_ALPHA_BETA_LV1。
+        Lv1手作り評価は、別プロジェクト shogi-ai-muse
+        (https://github.com/oki2a24/shogi-ai-muse) の最弱レベル「Lv1」の
+        駒位置テーブル等の手作り評価を取り込んだものである。
         空入力はRANDOMを返す。不正入力では返さず再入力する。
 
     副作用:
@@ -183,6 +188,7 @@ def choose_move_selection_policy(
         "8": MoveSelectionPolicy.MATERIAL_PIECE_THREAT_VALUE_V1,
         "9": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2,
         "10": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4,
+        "11": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1,
     }
     side_prefix = (
         "先手の" if side is Side.SENTE else "後手の" if side is Side.GOTE else ""
