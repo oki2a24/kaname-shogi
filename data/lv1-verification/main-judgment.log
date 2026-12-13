@@ -1,0 +1,8 @@
+monotonicity2-depth2-vs-depth1: 20局 19勝1分0敗（無効0） 得点率0.975 LLR2.644 adopt
+{"card": "monotonicity2-depth2-vs-depth1", "games": 20, "wins": 19, "draws": 1, "losses": 0, "invalid": 0, "score_rate": 0.975, "llr": 2.6440984115667057, "decision": "adopt", "reasons": {"checkmate": 19, "repetition": 1}, "elapsed_seconds": 754.6, "output_path": "data/lv1-verification/monotonicity2-depth2-vs-depth1.jsonl"}
+monotonicity2-depth3-vs-depth2: 20局 8勝5分7敗（無効0） 得点率0.525 LLR-0.076 reject
+{"card": "monotonicity2-depth3-vs-depth2", "games": 20, "wins": 8, "draws": 5, "losses": 7, "invalid": 0, "score_rate": 0.525, "llr": -0.07642943528969504, "decision": "reject", "reasons": {"checkmate": 11, "repetition": 5, "perpetual_check_loss": 4}, "elapsed_seconds": 4001.4, "output_path": "data/lv1-verification/monotonicity2-depth3-vs-depth2.jsonl"}
+main2-depth2-vs-two-ply: 20局 16勝0分4敗（無効0） 得点率0.800 LLR1.586 continue
+main2-depth2-vs-two-ply: 40局 33勝0分7敗（無効0） 得点率0.825 LLR3.475 adopt
+{"card": "main2-depth2-vs-two-ply", "games": 40, "wins": 33, "draws": 0, "losses": 7, "invalid": 0, "score_rate": 0.825, "llr": 3.4745115918958107, "decision": "adopt", "reasons": {"checkmate": 39, "perpetual_check_loss": 1}, "elapsed_seconds": 3501.8, "output_path": "data/lv1-verification/main2-depth2-vs-two-ply.jsonl"}
+単調性確認と本判定が完了した
