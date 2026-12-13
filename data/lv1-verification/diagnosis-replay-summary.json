@@ -1,0 +1,1022 @@
+[
+ {
+  "pair": 0,
+  "side": "gote",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 51,
+  "final_material": -44,
+  "min_material": -44,
+  "first_material_le_-10_ply": 45,
+  "depth_mean": 2,
+  "fallback_moves": 4,
+  "depth1_rate": 0.0,
+  "worst_swings": [
+   [
+    -20,
+    44,
+    "5e4d",
+    2,
+    4,
+    643
+   ],
+   [
+    -16,
+    48,
+    "4b3a",
+    2,
+    -28,
+    -1310
+   ],
+   [
+    -12,
+    46,
+    "P*3f",
+    2,
+    -16,
+    -666
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   0,
+   8,
+   null,
+   null
+  ],
+  "lv1_at_20_40_60_80": [
+   51,
+   1115,
+   null,
+   null
+  ]
+ },
+ {
+  "pair": 0,
+  "side": "sente",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 128,
+  "final_material": -64,
+  "min_material": -64,
+  "first_material_le_-10_ply": 86,
+  "depth_mean": 1.52,
+  "fallback_moves": 22,
+  "depth1_rate": 0.48,
+  "worst_swings": [
+   [
+    -28,
+    51,
+    "5f5c+",
+    1,
+    42,
+    2522
+   ],
+   [
+    -16,
+    79,
+    "S*4d",
+    1,
+    11,
+    139
+   ],
+   [
+    -15,
+    91,
+    "2a3a",
+    null,
+    -21,
+    -2094
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   4,
+   6,
+   4,
+   -5
+  ],
+  "lv1_at_20_40_60_80": [
+   512,
+   777,
+   76,
+   -793
+  ]
+ },
+ {
+  "pair": 1,
+  "side": "gote",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 101,
+  "final_material": -108,
+  "min_material": -108,
+  "first_material_le_-10_ply": 53,
+  "depth_mean": 1.67,
+  "fallback_moves": 7,
+  "depth1_rate": 0.33,
+  "worst_swings": [
+   [
+    -28,
+    76,
+    "5c5e",
+    1,
+    -40,
+    -3083
+   ],
+   [
+    -24,
+    66,
+    "6f7g+",
+    1,
+    -12,
+    -1048
+   ],
+   [
+    -18,
+    96,
+    "3c3d",
+    null,
+    -76,
+    -5632
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   2,
+   -4,
+   -20,
+   -70
+  ],
+  "lv1_at_20_40_60_80": [
+   281,
+   -358,
+   -1480,
+   -4977
+  ]
+ },
+ {
+  "pair": 1,
+  "side": "sente",
+  "outcome": "draw",
+  "reason": "repetition",
+  "plies": 236,
+  "final_material": -11,
+  "min_material": -32,
+  "first_material_le_-10_ply": 94,
+  "depth_mean": 1.56,
+  "fallback_moves": 73,
+  "depth1_rate": 0.44,
+  "worst_swings": [
+   [
+    -30,
+    61,
+    "2e2b+",
+    1,
+    102,
+    6323
+   ],
+   [
+    -28,
+    69,
+    "S*5g",
+    1,
+    92,
+    5534
+   ],
+   [
+    -26,
+    77,
+    "B*5d",
+    1,
+    58,
+    2868
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   2,
+   23,
+   102,
+   16
+  ],
+  "lv1_at_20_40_60_80": [
+   302,
+   1856,
+   6323,
+   168
+  ]
+ },
+ {
+  "pair": 2,
+  "side": "gote",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 109,
+  "final_material": -153,
+  "min_material": -153,
+  "first_material_le_-10_ply": 43,
+  "depth_mean": 1.51,
+  "fallback_moves": 13,
+  "depth1_rate": 0.49,
+  "worst_swings": [
+   [
+    -24,
+    42,
+    "4d6f",
+    1,
+    2,
+    420
+   ],
+   [
+    -18,
+    102,
+    "4c4d",
+    null,
+    -108,
+    -7380
+   ],
+   [
+    -16,
+    96,
+    "4d4e",
+    null,
+    -92,
+    -6451
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   0,
+   2,
+   -44,
+   -54
+  ],
+  "lv1_at_20_40_60_80": [
+   107,
+   420,
+   -2943,
+   -4069
+  ]
+ },
+ {
+  "pair": 2,
+  "side": "sente",
+  "outcome": "draw",
+  "reason": "repetition",
+  "plies": 212,
+  "final_material": -35,
+  "min_material": -40,
+  "first_material_le_-10_ply": 60,
+  "depth_mean": 1.72,
+  "fallback_moves": 77,
+  "depth1_rate": 0.28,
+  "worst_swings": [
+   [
+    -30,
+    61,
+    "P*1d",
+    1,
+    -10,
+    -449
+   ],
+   [
+    -24,
+    51,
+    "5e7c+",
+    1,
+    18,
+    1494
+   ],
+   [
+    -11,
+    77,
+    "1g2e",
+    null,
+    -18,
+    -1199
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   2,
+   4,
+   -10,
+   -29
+  ],
+  "lv1_at_20_40_60_80": [
+   348,
+   588,
+   -449,
+   -1599
+  ]
+ },
+ {
+  "pair": 3,
+  "side": "gote",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 103,
+  "final_material": -67,
+  "min_material": -67,
+  "first_material_le_-10_ply": 49,
+  "depth_mean": 1.47,
+  "fallback_moves": 8,
+  "depth1_rate": 0.53,
+  "worst_swings": [
+   [
+    -27,
+    98,
+    "3b4c",
+    null,
+    -24,
+    -2012
+   ],
+   [
+    -24,
+    48,
+    "5e7g+",
+    1,
+    6,
+    824
+   ],
+   [
+    -15,
+    94,
+    "1h1i",
+    null,
+    -9,
+    -1184
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   4,
+   6,
+   -24,
+   8
+  ],
+  "lv1_at_20_40_60_80": [
+   485,
+   832,
+   -1371,
+   -122
+  ]
+ },
+ {
+  "pair": 3,
+  "side": "sente",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 124,
+  "final_material": -126,
+  "min_material": -126,
+  "first_material_le_-10_ply": 80,
+  "depth_mean": 1.62,
+  "fallback_moves": 22,
+  "depth1_rate": 0.38,
+  "worst_swings": [
+   [
+    -26,
+    79,
+    "B*5e",
+    1,
+    11,
+    197
+   ],
+   [
+    -18,
+    61,
+    "6f9c",
+    1,
+    55,
+    3594
+   ],
+   [
+    -18,
+    65,
+    "G*5i",
+    1,
+    37,
+    2292
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   2,
+   45,
+   55,
+   -15
+  ],
+  "lv1_at_20_40_60_80": [
+   279,
+   3217,
+   3594,
+   -1568
+  ]
+ },
+ {
+  "pair": 4,
+  "side": "gote",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 147,
+  "final_material": -163,
+  "min_material": -163,
+  "first_material_le_-10_ply": 61,
+  "depth_mean": 1.56,
+  "fallback_moves": 21,
+  "depth1_rate": 0.44,
+  "worst_swings": [
+   [
+    -30,
+    82,
+    "9g5g",
+    1,
+    38,
+    2281
+   ],
+   [
+    -26,
+    92,
+    "5e3g+",
+    1,
+    -8,
+    -913
+   ],
+   [
+    -24,
+    60,
+    "5e3g+",
+    1,
+    12,
+    1052
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   2,
+   2,
+   16,
+   38
+  ],
+  "lv1_at_20_40_60_80": [
+   247,
+   377,
+   1480,
+   2251
+  ]
+ },
+ {
+  "pair": 4,
+  "side": "sente",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 102,
+  "final_material": -98,
+  "min_material": -98,
+  "first_material_le_-10_ply": 56,
+  "depth_mean": 1.48,
+  "fallback_moves": 5,
+  "depth1_rate": 0.52,
+  "worst_swings": [
+   [
+    -28,
+    77,
+    "3f3d",
+    1,
+    -22,
+    -1734
+   ],
+   [
+    -24,
+    55,
+    "5e7c+",
+    1,
+    14,
+    1158
+   ],
+   [
+    -18,
+    101,
+    "5h4h",
+    1,
+    -80,
+    -5992
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   2,
+   17,
+   -12,
+   -52
+  ],
+  "lv1_at_20_40_60_80": [
+   390,
+   1293,
+   -632,
+   -3594
+  ]
+ },
+ {
+  "pair": 5,
+  "side": "gote",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 103,
+  "final_material": -117,
+  "min_material": -117,
+  "first_material_le_-10_ply": 9,
+  "depth_mean": 1.56,
+  "fallback_moves": 6,
+  "depth1_rate": 0.44,
+  "worst_swings": [
+   [
+    -30,
+    60,
+    "8d8h+",
+    1,
+    -24,
+    -1318
+   ],
+   [
+    -24,
+    74,
+    "5d8g+",
+    1,
+    -60,
+    -3859
+   ],
+   [
+    -18,
+    98,
+    "4a3b",
+    null,
+    -99,
+    -7063
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   -52,
+   -17,
+   -22,
+   -88
+  ],
+  "lv1_at_20_40_60_80": [
+   -3342,
+   -1337,
+   -1063,
+   -5830
+  ]
+ },
+ {
+  "pair": 5,
+  "side": "sente",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 184,
+  "final_material": -160,
+  "min_material": -160,
+  "first_material_le_-10_ply": 74,
+  "depth_mean": 1.56,
+  "fallback_moves": 58,
+  "depth1_rate": 0.44,
+  "worst_swings": [
+   [
+    -26,
+    53,
+    "5d6c",
+    1,
+    60,
+    4050
+   ],
+   [
+    -24,
+    73,
+    "6f9c+",
+    1,
+    8,
+    -73
+   ],
+   [
+    -18,
+    85,
+    "5h5g",
+    null,
+    -48,
+    -3709
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   26,
+   60,
+   28,
+   -46
+  ],
+  "lv1_at_20_40_60_80": [
+   1797,
+   4018,
+   1593,
+   -3469
+  ]
+ },
+ {
+  "pair": 6,
+  "side": "gote",
+  "outcome": "draw",
+  "reason": "repetition",
+  "plies": 251,
+  "final_material": -159,
+  "min_material": -159,
+  "first_material_le_-10_ply": 69,
+  "depth_mean": 1.51,
+  "fallback_moves": 84,
+  "depth1_rate": 0.49,
+  "worst_swings": [
+   [
+    -24,
+    52,
+    "6f5g+",
+    1,
+    48,
+    3539
+   ],
+   [
+    -18,
+    102,
+    "3d3e",
+    null,
+    -52,
+    -4097
+   ],
+   [
+    -18,
+    122,
+    "5b4c",
+    1,
+    -88,
+    -6292
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   2,
+   14,
+   13,
+   -31
+  ],
+  "lv1_at_20_40_60_80": [
+   303,
+   1280,
+   927,
+   -2496
+  ]
+ },
+ {
+  "pair": 6,
+  "side": "sente",
+  "outcome": "draw",
+  "reason": "repetition",
+  "plies": 238,
+  "final_material": -59,
+  "min_material": -59,
+  "first_material_le_-10_ply": 74,
+  "depth_mean": 1.77,
+  "fallback_moves": 89,
+  "depth1_rate": 0.23,
+  "worst_swings": [
+   [
+    -28,
+    59,
+    "3d3b+",
+    1,
+    66,
+    4123
+   ],
+   [
+    -16,
+    81,
+    "4e4d",
+    null,
+    -24,
+    -1863
+   ],
+   [
+    -12,
+    61,
+    "2c3b",
+    1,
+    38,
+    2457
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   0,
+   2,
+   38,
+   -24
+  ],
+  "lv1_at_20_40_60_80": [
+   61,
+   397,
+   2457,
+   -1863
+  ]
+ },
+ {
+  "pair": 7,
+  "side": "gote",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 101,
+  "final_material": -130,
+  "min_material": -130,
+  "first_material_le_-10_ply": 59,
+  "depth_mean": 1.73,
+  "fallback_moves": 13,
+  "depth1_rate": 0.27,
+  "worst_swings": [
+   [
+    -30,
+    80,
+    "7d1d",
+    1,
+    -26,
+    -2254
+   ],
+   [
+    -24,
+    58,
+    "5e7g+",
+    1,
+    0,
+    263
+   ],
+   [
+    -18,
+    90,
+    "4a3a",
+    null,
+    -98,
+    -6664
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   2,
+   2,
+   -13,
+   -26
+  ],
+  "lv1_at_20_40_60_80": [
+   294,
+   307,
+   -888,
+   -2224
+  ]
+ },
+ {
+  "pair": 7,
+  "side": "sente",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 172,
+  "final_material": -75,
+  "min_material": -91,
+  "first_material_le_-10_ply": 64,
+  "depth_mean": 1.63,
+  "fallback_moves": 45,
+  "depth1_rate": 0.37,
+  "worst_swings": [
+   [
+    -32,
+    83,
+    "4c4h",
+    1,
+    -6,
+    -740
+   ],
+   [
+    -26,
+    123,
+    "B*5f",
+    1,
+    -49,
+    -3364
+   ],
+   [
+    -24,
+    61,
+    "5e3c+",
+    1,
+    16,
+    1366
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   0,
+   4,
+   16,
+   -12
+  ],
+  "lv1_at_20_40_60_80": [
+   118,
+   633,
+   1366,
+   -1096
+  ]
+ },
+ {
+  "pair": 8,
+  "side": "gote",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 117,
+  "final_material": -170,
+  "min_material": -170,
+  "first_material_le_-10_ply": 57,
+  "depth_mean": 1.51,
+  "fallback_moves": 9,
+  "depth1_rate": 0.49,
+  "worst_swings": [
+   [
+    -35,
+    110,
+    "5c4c",
+    1,
+    -116,
+    -7718
+   ],
+   [
+    -24,
+    56,
+    "5e3g+",
+    1,
+    4,
+    662
+   ],
+   [
+    -18,
+    100,
+    "3a2a",
+    null,
+    -79,
+    -5552
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   4,
+   6,
+   -22,
+   -44
+  ],
+  "lv1_at_20_40_60_80": [
+   497,
+   801,
+   -1105,
+   -3090
+  ]
+ },
+ {
+  "pair": 8,
+  "side": "sente",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 96,
+  "final_material": -125,
+  "min_material": -125,
+  "first_material_le_-10_ply": 48,
+  "depth_mean": 1.5,
+  "fallback_moves": 4,
+  "depth1_rate": 0.5,
+  "worst_swings": [
+   [
+    -24,
+    47,
+    "6d7c+",
+    1,
+    -8,
+    -203
+   ],
+   [
+    -18,
+    49,
+    "P*3b",
+    1,
+    -32,
+    -1765
+   ],
+   [
+    -16,
+    75,
+    "S*5c",
+    1,
+    -76,
+    -5225
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   2,
+   4,
+   -44,
+   -102
+  ],
+  "lv1_at_20_40_60_80": [
+   301,
+   577,
+   -2873,
+   -6797
+  ]
+ },
+ {
+  "pair": 9,
+  "side": "gote",
+  "outcome": "win",
+  "reason": "checkmate",
+  "plies": 42,
+  "final_material": 10,
+  "min_material": 0,
+  "first_material_le_-10_ply": null,
+  "depth_mean": 2,
+  "fallback_moves": 4,
+  "depth1_rate": 0.0,
+  "worst_swings": [
+   [
+    0,
+    10,
+    "3c3d",
+    2,
+    0,
+    3
+   ],
+   [
+    0,
+    14,
+    "3d3e",
+    2,
+    2,
+    259
+   ],
+   [
+    0,
+    20,
+    "4f5e",
+    2,
+    8,
+    945
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   8,
+   10,
+   null,
+   null
+  ],
+  "lv1_at_20_40_60_80": [
+   960,
+   1306,
+   null,
+   null
+  ]
+ },
+ {
+  "pair": 9,
+  "side": "sente",
+  "outcome": "loss",
+  "reason": "checkmate",
+  "plies": 100,
+  "final_material": -116,
+  "min_material": -116,
+  "first_material_le_-10_ply": 60,
+  "depth_mean": 1.43,
+  "fallback_moves": 8,
+  "depth1_rate": 0.57,
+  "worst_swings": [
+   [
+    -30,
+    65,
+    "5h3h",
+    1,
+    -23,
+    -2088
+   ],
+   [
+    -24,
+    43,
+    "5e7c+",
+    1,
+    31,
+    2091
+   ],
+   [
+    -24,
+    59,
+    "5e3c+",
+    1,
+    10,
+    489
+   ]
+  ],
+  "material_at_20_40_60_80": [
+   2,
+   19,
+   -14,
+   -77
+  ],
+  "lv1_at_20_40_60_80": [
+   271,
+   1403,
+   -1067,
+   -5971
+  ]
+ }
+]
