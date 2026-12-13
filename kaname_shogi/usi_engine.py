@@ -39,6 +39,11 @@ _USI_DIFFICULTY_VALUES = {
     # (https://github.com/oki2a24/shogi-ai-muse) の最弱レベル「Lv1」の
     # 手作り評価を末端評価に使うαβ四手探索である。
     "alphabeta4lv1": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1,
+    # AlphaBeta1Lv1〜AlphaBeta3Lv1は強さ調整の段階で、Lv1手作り評価の
+    # まま探索深さの上限だけを1・2・3手に下げたものである。
+    "alphabeta1lv1": MoveSelectionPolicy.ONE_PLY_ALPHA_BETA_LV1,
+    "alphabeta2lv1": MoveSelectionPolicy.TWO_PLY_ALPHA_BETA_LV1,
+    "alphabeta3lv1": MoveSelectionPolicy.THREE_PLY_ALPHA_BETA_LV1,
     # 旧設定名を受け入れながら、選択欄はUの集計方法が分かる名称にする。
     "materialundefendedpiece": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
     "materialundefendedpiececount": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
@@ -411,6 +416,7 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
                     "var Random var Material var TwoPlyMaterial "
                     "var FullWidth4 var AlphaBeta4 "
                     "var AlphaBeta4Q2 var AlphaBeta4Q4 var AlphaBeta4Lv1 "
+                    "var AlphaBeta1Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1 "
                     "var MaterialUndefendedPieceCount "
                     "var MaterialUndefendedPieceCountPlusV "
                     "var MaterialUndefendedPieceValuePlusV",

@@ -45,6 +45,7 @@ python3 -m kaname_shogi
 - **9: αβ枝刈り＋静止探索（q2）**：通常深さ最大4手の反復深化を行い、各末端で最大2手の静止探索を加えます。
 - **10: αβ枝刈り＋静止探索（q4）**：通常深さ最大4手の反復深化を行い、各末端で最大4手の静止探索を加えます。
 - **11: αβ最大4手＋Lv1手作り評価**：深さ1から4へ反復深化するαβ探索の末端評価に、駒位置テーブル・持ち駒・玉安全度・大駒の利き等からなる手作り評価を使います。数値の出所は別プロジェクト [shogi-ai-muse](https://github.com/oki2a24/shogi-ai-muse)（Rust製将棋エンジンと強さ実験の別リポジトリ）の最弱レベル「Lv1」で、人が調整した手調整値です。
+- **12・13・14: αβ最大1手／最大2手／最大3手＋Lv1手作り評価（強さ調整）**：11と同じLv1手作り評価のまま、探索深さの上限だけを1・2・3手に下げた強さ調整の段階です。深さが浅いほど読みが短く、相手として弱くなります。段階は追加方式で、旧段階は消しません。
 
 起動後に対局形式を1〜3から選び、コンピュータが参加する場合は必要な側の方針に続いて持ち時間（分）と秒読み（秒）を設定します。空入力は10分・30秒で、持ち時間と秒読みを両方0にはできません。人間対人間にはコンピュータ方針・時計・時間予算設定を求めません。方針と時計条件は一局中固定です。二手先読み・四手探索・q2・q4は各コンピュータ手で深さ1から探索をやり直し、候補7は一手後の `10M+U枚数+V`、候補8は一手後の `10M+U価値合計+V` 評価を使います。平手・10分＋30秒の4局予備観察では、q2は52/52、q4は62/62の候補が時計期限内に返り、時間切れはありませんでした。ただし秒読みのみで始まる手はなく、他局面・環境での時間保証にはなりません。4局の3引き分け・q4先手1勝から棋力効果は判断できません。
 
@@ -75,7 +76,7 @@ python3 -m kaname_shogi.usi_engine
 ShogiHomeで使う場合は、[開発環境をセットアップ](#別pcでの開発環境セットアップ)してから、リポジトリ直下の `kaname-shogi-usi` を実行ファイルとして登録します。[接続手順書](docs/shogihome-connection-guide.md)に手順と確認条件があります。
 
 - `position startpos moves <1手以上>` と `position sfen <SFEN>`（指し手履歴の追加も可）から局面を再現します。`position startpos` 単独には対応していません。
-- `Difficulty` 設定で `Random`・`Material`・`TwoPlyMaterial`・`FullWidth4`・`AlphaBeta4`・`AlphaBeta4Q2`・`AlphaBeta4Q4`・`AlphaBeta4Lv1`（αβ最大4手＋Lv1手作り評価）・`MaterialUndefendedPieceCount`（10M+U枚数）・`MaterialUndefendedPieceCountPlusV`（10M+U枚数+V）・`MaterialUndefendedPieceValuePlusV`（10M+U価値合計+V）を選べます。q2/q4は通常探索を最大4手まで行い、各末端へ最大2手/4手の静止探索を加えます。過去の設定との互換のため `MaterialUndefendedPiece` と `MaterialSupportedPieceThreat` も受信時の別名として受け付けます。未設定時は従来どおり `Random` です。方式は最初の `go` で局内固定し、`usinewgame` 後の局から新しい設定を使います。
+- `Difficulty` 設定で `Random`・`Material`・`TwoPlyMaterial`・`FullWidth4`・`AlphaBeta4`・`AlphaBeta4Q2`・`AlphaBeta4Q4`・`AlphaBeta4Lv1`（αβ最大4手＋Lv1手作り評価）・`AlphaBeta1Lv1`・`AlphaBeta2Lv1`・`AlphaBeta3Lv1`（強さ調整として深さ上限を1・2・3手に下げたLv1手作り評価）・`MaterialUndefendedPieceCount`（10M+U枚数）・`MaterialUndefendedPieceCountPlusV`（10M+U枚数+V）・`MaterialUndefendedPieceValuePlusV`（10M+U価値合計+V）を選べます。q2/q4は通常探索を最大4手まで行い、各末端へ最大2手/4手の静止探索を加えます。過去の設定との互換のため `MaterialUndefendedPiece` と `MaterialSupportedPieceThreat` も受信時の別名として受け付けます。未設定時は従来どおり `Random` です。方式は最初の `go` で局内固定し、`usinewgame` 後の局から新しい設定を使います。
 - 新二方式は各 `go` で深さ1から最大4まで反復深化します。USIでは既存の時計予算・停止制御を利用しますが、上限時間内の応答や深さ4完了は保証しません。
 - SFENは構文と内部モデルで表現できることを検査しますが、駒総数や実戦で到達可能な局面かどうかは検査しません。
 

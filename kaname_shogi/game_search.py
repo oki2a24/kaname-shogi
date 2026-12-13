@@ -35,6 +35,14 @@ _ONE_PLY_POLICIES = (
 _FULL_WIDTH_POLICY = movegen.MoveSelectionPolicy.FOUR_PLY_FULL_WIDTH
 _ALPHA_BETA_POLICY = movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA
 _LV1_POLICY = movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1
+# Lv1手作り評価を使う方式と、その探索深さ上限。深さ4が段階2で接続した
+# 既存方式、深さ1〜3が強さ調整の段階（段階は追加方式で旧段階を消さない）。
+_LV1_DEPTHS = {
+    movegen.MoveSelectionPolicy.ONE_PLY_ALPHA_BETA_LV1: 1,
+    movegen.MoveSelectionPolicy.TWO_PLY_ALPHA_BETA_LV1: 2,
+    movegen.MoveSelectionPolicy.THREE_PLY_ALPHA_BETA_LV1: 3,
+    _LV1_POLICY: 4,
+}
 _QUIESCENCE_DEPTHS = {
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2: 2,
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4: 4,
@@ -62,7 +70,7 @@ def _pruning_for(policy: movegen.MoveSelectionPolicy) -> bool:
     """新方式をpruning値へ変換し、未知値を探索開始前に拒否する。"""
     if policy == _FULL_WIDTH_POLICY:
         return False
-    if policy in (_ALPHA_BETA_POLICY, _LV1_POLICY):
+    if policy == _ALPHA_BETA_POLICY or policy in _LV1_DEPTHS:
         return True
     raise ValueError("未知の一手選択方針です")
 
@@ -92,12 +100,15 @@ def choose_move(
     pruning = _pruning_for(policy)
     if not moves:
         return None
-    if policy == _LV1_POLICY:
+    if policy in _LV1_DEPTHS:
         operations = shogi.make_operations(position.side_to_move, evaluation="lv1")
     else:
         operations = shogi.make_operations(position.side_to_move)
     last = None
-    for record in iterative_deepening.search(position, 4, operations, pruning=pruning):
+    max_depth = _LV1_DEPTHS.get(policy, 4)
+    for record in iterative_deepening.search(
+        position, max_depth, operations, pruning=pruning
+    ):
         last = record
     if last is None:
         raise ValueError("反復探索から完了記録が返りませんでした")
@@ -131,7 +142,7 @@ def search_move_detailed(
     additional_depth = _QUIESCENCE_DEPTHS.get(policy)
     if additional_depth is None:
         pruning = _pruning_for(policy)
-        if policy == _LV1_POLICY:
+        if policy in _LV1_DEPTHS:
             operations = shogi.make_controlled_operations(
                 position.side_to_move, evaluation="lv1"
             )
@@ -143,7 +154,7 @@ def search_move_detailed(
             position.side_to_move, additional_depth
         )
     result = iterative_deepening.search_controlled(
-        position, 4, operations, control, pruning=pruning
+        position, _LV1_DEPTHS.get(policy, 4), operations, control, pruning=pruning
     )
     if result.completion in (
         ControlledCompletion.COMPLETE,

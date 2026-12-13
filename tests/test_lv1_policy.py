@@ -9,8 +9,16 @@ from unittest.mock import patch
 from kaname_shogi import game_search, usi_engine
 from kaname_shogi.evaluation import material_balance
 from kaname_shogi.lv1_evaluation import evaluate_lv1
-from kaname_shogi.model import Side, create_initial_position
-from kaname_shogi.movegen import MoveSelectionPolicy, legal_moves
+from kaname_shogi.model import (
+    Board,
+    Piece,
+    PieceType,
+    Position,
+    Side,
+    Square,
+    create_initial_position,
+)
+from kaname_shogi.movegen import MoveSelectionPolicy, apply_move, legal_moves
 from kaname_shogi.search import shogi
 from kaname_shogi.search_control import SearchControl
 from kaname_shogi.time_management import SearchBudget, TimeManagementConfig
@@ -98,6 +106,96 @@ class Lv1PolicyTests(unittest.TestCase):
         position = parse_usi_position("position startpos moves 7g7f").position
         move = parse_usi_move(outputs[-1].split()[1])
         self.assertIn(move, legal_moves(position))
+
+
+class Lv1StrengthLevelTests(unittest.TestCase):
+    def test_lv1_strength_levels_cap_search_depth(self):
+        """強さ調整の各段階は深さ上限1・2・3で制御付き探索を呼ぶ。
+
+        段階名だけ追加して深さ上限が4手のままになる配線漏れや、
+        上限を取り違えて段階の強さ順が崩れる誤りを検出する。
+        """
+        # why: 深さ上限が強さ調整の本体であり、配線漏れは無言で
+        # 全段階が同じ強さになるため、呼出し引数で直接確認する。
+        cases = (
+            (MoveSelectionPolicy.ONE_PLY_ALPHA_BETA_LV1, 1),
+            (MoveSelectionPolicy.TWO_PLY_ALPHA_BETA_LV1, 2),
+            (MoveSelectionPolicy.THREE_PLY_ALPHA_BETA_LV1, 3),
+        )
+        position = create_initial_position()
+        for policy, depth in cases:
+            with self.subTest(policy=policy):
+                control = SearchControl(SearchBudget(300, 600), time.monotonic_ns())
+                with patch.object(
+                    game_search.iterative_deepening,
+                    "search_controlled",
+                    wraps=game_search.iterative_deepening.search_controlled,
+                ) as search_controlled:
+                    result = game_search.search_move_detailed(
+                        position, policy, random.Random(1), control
+                    )
+                self.assertEqual(search_controlled.call_args.args[1], depth)
+                self.assertIn(result.response.move, legal_moves(position))
+                if result.completed_depth is not None:
+                    self.assertLessEqual(result.completed_depth, depth)
+
+    def test_usi_difficulty_lists_lv1_strength_levels(self):
+        """USI Difficultyの選択欄に深さ1・2・3のLv1段階が並ぶ。
+
+        USI側だけ段階追加を漏らし、GUIから強さ調整を選べない誤りを検出する。
+        """
+        outputs = []
+        commands = iter(["usi"])
+
+        def read():
+            try:
+                return next(commands)
+            except StopIteration as error:
+                raise EOFError from error
+
+        usi_engine.run_usi_engine(
+            read,
+            outputs.append,
+            time_config=TimeManagementConfig(20, Fraction(2), Fraction(3, 4), 2000),
+        )
+        option_line = next(
+            line for line in outputs if line.startswith("option name Difficulty")
+        )
+        for name in ("AlphaBeta1Lv1", "AlphaBeta2Lv1", "AlphaBeta3Lv1"):
+            self.assertIn(f"var {name}", option_line)
+
+    def test_depth1_level_still_chooses_a_mating_move(self):
+        """深さ1段階でも1手詰めの局面では詰み手を選ぶ。
+
+        深さ1では相手手番の終端判定に到達しないため、葉評価だけで
+        駒得の大きい非詰み手を優先する不自然な相手になる誤りを検出する。
+        """
+        # why: 弱い段階でも1手詰めを逃す相手は、対局相手としての
+        # 自然さを欠くため、終端の扱いを固定する。
+        board = Board()
+        for square, piece_type, owner in (
+            (Square(9, 9), PieceType.KING, Side.SENTE),
+            (Square(5, 3), PieceType.ROOK, Side.SENTE),
+            (Square(4, 3), PieceType.GOLD, Side.SENTE),
+            (Square(5, 1), PieceType.KING, Side.GOTE),
+            (Square(4, 1), PieceType.PAWN, Side.GOTE),
+            (Square(6, 1), PieceType.PAWN, Side.GOTE),
+            (Square(4, 2), PieceType.PAWN, Side.GOTE),
+            (Square(6, 2), PieceType.PAWN, Side.GOTE),
+            (Square(6, 3), PieceType.ROOK, Side.GOTE),
+        ):
+            board.set_piece(square, Piece(piece_type, owner))
+        position = Position(board, Side.SENTE)
+        move = game_search.choose_move(
+            position,
+            legal_moves(position),
+            MoveSelectionPolicy.ONE_PLY_ALPHA_BETA_LV1,
+            random.Random(1),
+        )
+        self.assertIsNotNone(move)
+        next_position = position.copy()
+        apply_move(next_position, move.source, move.destination, promote=move.promote)
+        self.assertEqual(legal_moves(next_position), ())
 
 
 class Lv1EvaluationNameTests(unittest.TestCase):

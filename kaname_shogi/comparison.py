@@ -847,6 +847,11 @@ def _summary_policy_order(config: ComparisonConfig) -> tuple[MoveSelectionPolicy
             MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2,
             MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4,
             MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1,
+            # Lv1強さ調整の段階は比較CLIの対象外（比較対応は段階4で設計）。
+            # 集計順序からも外し、選択できない方式が集計へ混ざらないようにする。
+            MoveSelectionPolicy.ONE_PLY_ALPHA_BETA_LV1,
+            MoveSelectionPolicy.TWO_PLY_ALPHA_BETA_LV1,
+            MoveSelectionPolicy.THREE_PLY_ALPHA_BETA_LV1,
             MoveSelectionPolicy.MATERIAL_ROOK_MOBILITY,
             MoveSelectionPolicy.MATERIAL_KING_SAFETY_MATERIAL_ONLY,
             MoveSelectionPolicy.MATERIAL_KING_SAFETY,

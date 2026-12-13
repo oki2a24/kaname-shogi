@@ -43,6 +43,12 @@ class MoveSelectionPolicy(Enum):
     FOUR_PLY_ALPHA_BETA_Q2 = auto()
     FOUR_PLY_ALPHA_BETA_Q4 = auto()
     FOUR_PLY_ALPHA_BETA_LV1 = auto()
+    # 強さ調整の段階。Lv1手作り評価（別プロジェクト shogi-ai-muse
+    # https://github.com/oki2a24/shogi-ai-muse の最弱レベル「Lv1」の
+    # 手作り評価）のまま、探索深さの上限だけを1・2・3手に下げる。
+    ONE_PLY_ALPHA_BETA_LV1 = auto()
+    TWO_PLY_ALPHA_BETA_LV1 = auto()
+    THREE_PLY_ALPHA_BETA_LV1 = auto()
     MATERIAL_ROOK_MOBILITY = auto()
     MATERIAL_KING_SAFETY_MATERIAL_ONLY = auto()
     MATERIAL_KING_SAFETY = auto()
