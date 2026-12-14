@@ -194,7 +194,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
             [
                 "id name kaname-shogi",
                 "id author kaname-shogi project",
-                "option name Difficulty type combo default Random var Random var Material var TwoPlyMaterial var FullWidth4 var AlphaBeta4 var AlphaBeta4Q2 var AlphaBeta4Q4 var AlphaBeta4Lv1 var AlphaBeta1Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceValuePlusV",
+                "option name Difficulty type combo default Random var AlphaBeta4Lv1 var AlphaBeta4Q4 var AlphaBeta4Q2 var AlphaBeta4 var FullWidth4 var AlphaBeta3Lv1 var AlphaBeta2Lv1 var TwoPlyMaterial var AlphaBeta1Lv1 var MaterialUndefendedPieceValuePlusV var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceCount var Material var Random",
                 "usiok",
                 "readyok",
             ],
@@ -249,7 +249,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
             [
                 "id name kaname-shogi",
                 "id author kaname-shogi project",
-                "option name Difficulty type combo default Random var Random var Material var TwoPlyMaterial var FullWidth4 var AlphaBeta4 var AlphaBeta4Q2 var AlphaBeta4Q4 var AlphaBeta4Lv1 var AlphaBeta1Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceValuePlusV",
+                "option name Difficulty type combo default Random var AlphaBeta4Lv1 var AlphaBeta4Q4 var AlphaBeta4Q2 var AlphaBeta4 var FullWidth4 var AlphaBeta3Lv1 var AlphaBeta2Lv1 var TwoPlyMaterial var AlphaBeta1Lv1 var MaterialUndefendedPieceValuePlusV var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceCount var Material var Random",
                 "usiok",
             ],
         )
@@ -1146,7 +1146,7 @@ class UsiEngineProcessTests(unittest.TestCase):
             self.assertEqual(reader.read_line(), "id author kaname-shogi project")
             self.assertEqual(
                 reader.read_line(),
-                "option name Difficulty type combo default Random var Random var Material var TwoPlyMaterial var FullWidth4 var AlphaBeta4 var AlphaBeta4Q2 var AlphaBeta4Q4 var AlphaBeta4Lv1 var AlphaBeta1Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceValuePlusV",
+                "option name Difficulty type combo default Random var AlphaBeta4Lv1 var AlphaBeta4Q4 var AlphaBeta4Q2 var AlphaBeta4 var FullWidth4 var AlphaBeta3Lv1 var AlphaBeta2Lv1 var TwoPlyMaterial var AlphaBeta1Lv1 var MaterialUndefendedPieceValuePlusV var MaterialUndefendedPieceCountPlusV var MaterialUndefendedPieceCount var Material var Random",
             )
             self.assertEqual(reader.read_line(), "usiok")
 
