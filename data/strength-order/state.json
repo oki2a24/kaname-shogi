@@ -1,0 +1,266 @@
+{
+  "status": "completed",
+  "updated_at": "2026-12-15T04:36:03+0900",
+  "cards_done": 13,
+  "cards_total": 13,
+  "summaries": [
+    {
+      "card": "pair01-AlphaBeta4Lv1-vs-AlphaBeta4Q4",
+      "upper": "AlphaBeta4Lv1",
+      "lower": "AlphaBeta4Q4",
+      "extended": false,
+      "games": 20,
+      "wins": 12,
+      "draws": 7,
+      "losses": 1,
+      "invalid": 0,
+      "score_rate": 0.775,
+      "llr": 1.4349749240749723,
+      "decision": "adopt",
+      "reasons": {
+        "checkmate": 12,
+        "repetition": 7,
+        "perpetual_check_loss": 1
+      },
+      "elapsed_seconds": 2014.4,
+      "output_path": "data/strength-order/pair01-AlphaBeta4Lv1-vs-AlphaBeta4Q4.jsonl"
+    },
+    {
+      "card": "pair02-AlphaBeta4Q4-vs-AlphaBeta4Q2",
+      "upper": "AlphaBeta4Q4",
+      "lower": "AlphaBeta4Q2",
+      "extended": true,
+      "games": 40,
+      "wins": 9,
+      "draws": 28,
+      "losses": 3,
+      "invalid": 0,
+      "score_rate": 0.575,
+      "llr": 0.45170287316647695,
+      "decision": "adopt",
+      "reasons": {
+        "checkmate": 11,
+        "repetition": 28,
+        "perpetual_check_loss": 1
+      },
+      "elapsed_seconds": 968.8,
+      "output_path": "data/strength-order/pair02-AlphaBeta4Q4-vs-AlphaBeta4Q2.jsonl"
+    },
+    {
+      "card": "pair03-AlphaBeta4Q2-vs-AlphaBeta4",
+      "upper": "AlphaBeta4Q2",
+      "lower": "AlphaBeta4",
+      "extended": false,
+      "games": 20,
+      "wins": 0,
+      "draws": 10,
+      "losses": 10,
+      "invalid": 0,
+      "score_rate": 0.25,
+      "llr": -1.738974230590829,
+      "decision": "reject",
+      "reasons": {
+        "checkmate": 10,
+        "repetition": 10
+      },
+      "elapsed_seconds": 1761.5,
+      "output_path": "data/strength-order/pair03-AlphaBeta4Q2-vs-AlphaBeta4.jsonl"
+    },
+    {
+      "card": "pair04-AlphaBeta4-vs-FullWidth4",
+      "upper": "AlphaBeta4",
+      "lower": "FullWidth4",
+      "extended": true,
+      "games": 40,
+      "wins": 10,
+      "draws": 26,
+      "losses": 4,
+      "invalid": 0,
+      "score_rate": 0.575,
+      "llr": 0.45170287316647695,
+      "decision": "adopt",
+      "reasons": {
+        "repetition": 26,
+        "checkmate": 10,
+        "perpetual_check_loss": 4
+      },
+      "elapsed_seconds": 2947.3,
+      "output_path": "data/strength-order/pair04-AlphaBeta4-vs-FullWidth4.jsonl"
+    },
+    {
+      "card": "pair05-FullWidth4-vs-AlphaBeta3Lv1",
+      "upper": "FullWidth4",
+      "lower": "AlphaBeta3Lv1",
+      "extended": false,
+      "games": 20,
+      "wins": 1,
+      "draws": 2,
+      "losses": 17,
+      "invalid": 0,
+      "score_rate": 0.1,
+      "llr": -2.645816846209629,
+      "decision": "reject",
+      "reasons": {
+        "perpetual_check_loss": 1,
+        "checkmate": 17,
+        "repetition": 2
+      },
+      "elapsed_seconds": 3390.9,
+      "output_path": "data/strength-order/pair05-FullWidth4-vs-AlphaBeta3Lv1.jsonl"
+    },
+    {
+      "card": "pair06-AlphaBeta3Lv1-vs-AlphaBeta2Lv1",
+      "upper": "AlphaBeta3Lv1",
+      "lower": "AlphaBeta2Lv1",
+      "extended": false,
+      "games": 20,
+      "wins": 5,
+      "draws": 4,
+      "losses": 11,
+      "invalid": 0,
+      "score_rate": 0.35,
+      "llr": -1.1344124868449619,
+      "decision": "reject",
+      "reasons": {
+        "checkmate": 15,
+        "repetition": 4,
+        "perpetual_check_loss": 1
+      },
+      "elapsed_seconds": 4475.4,
+      "output_path": "data/strength-order/pair06-AlphaBeta3Lv1-vs-AlphaBeta2Lv1.jsonl"
+    },
+    {
+      "card": "pair07-AlphaBeta2Lv1-vs-TwoPlyMaterial",
+      "upper": "AlphaBeta2Lv1",
+      "lower": "TwoPlyMaterial",
+      "extended": false,
+      "games": 20,
+      "wins": 16,
+      "draws": 0,
+      "losses": 4,
+      "invalid": 0,
+      "score_rate": 0.8,
+      "llr": 1.5861153600114388,
+      "decision": "adopt",
+      "reasons": {
+        "checkmate": 20
+      },
+      "elapsed_seconds": 1323.5,
+      "output_path": "data/strength-order/pair07-AlphaBeta2Lv1-vs-TwoPlyMaterial.jsonl"
+    },
+    {
+      "card": "pair08-TwoPlyMaterial-vs-AlphaBeta1Lv1",
+      "upper": "TwoPlyMaterial",
+      "lower": "AlphaBeta1Lv1",
+      "extended": false,
+      "games": 20,
+      "wins": 20,
+      "draws": 0,
+      "losses": 0,
+      "invalid": 0,
+      "score_rate": 1.0,
+      "llr": 2.7952388475031724,
+      "decision": "adopt",
+      "reasons": {
+        "checkmate": 20
+      },
+      "elapsed_seconds": 249.3,
+      "output_path": "data/strength-order/pair08-TwoPlyMaterial-vs-AlphaBeta1Lv1.jsonl"
+    },
+    {
+      "card": "pair09-AlphaBeta1Lv1-vs-MaterialUndefendedPieceValuePlusV",
+      "upper": "AlphaBeta1Lv1",
+      "lower": "MaterialUndefendedPieceValuePlusV",
+      "extended": false,
+      "games": 20,
+      "wins": 0,
+      "draws": 0,
+      "losses": 20,
+      "invalid": 0,
+      "score_rate": 0.0,
+      "llr": -3.250378589955496,
+      "decision": "reject",
+      "reasons": {
+        "checkmate": 20
+      },
+      "elapsed_seconds": 272.9,
+      "output_path": "data/strength-order/pair09-AlphaBeta1Lv1-vs-MaterialUndefendedPieceValuePlusV.jsonl"
+    },
+    {
+      "card": "pair10-MaterialUndefendedPieceValuePlusV-vs-MaterialUndefendedPieceCountPlusV",
+      "upper": "MaterialUndefendedPieceValuePlusV",
+      "lower": "MaterialUndefendedPieceCountPlusV",
+      "extended": false,
+      "games": 20,
+      "wins": 15,
+      "draws": 0,
+      "losses": 5,
+      "invalid": 0,
+      "score_rate": 0.75,
+      "llr": 1.2838344881385053,
+      "decision": "adopt",
+      "reasons": {
+        "checkmate": 20
+      },
+      "elapsed_seconds": 58.1,
+      "output_path": "data/strength-order/pair10-MaterialUndefendedPieceValuePlusV-vs-MaterialUndefendedPieceCountPlusV.jsonl"
+    },
+    {
+      "card": "pair11-MaterialUndefendedPieceCountPlusV-vs-MaterialUndefendedPieceCount",
+      "upper": "MaterialUndefendedPieceCountPlusV",
+      "lower": "MaterialUndefendedPieceCount",
+      "extended": true,
+      "games": 40,
+      "wins": 20,
+      "draws": 0,
+      "losses": 20,
+      "invalid": 0,
+      "score_rate": 0.5,
+      "llr": -0.4551397424523236,
+      "decision": "reject",
+      "reasons": {
+        "checkmate": 40
+      },
+      "elapsed_seconds": 41.8,
+      "output_path": "data/strength-order/pair11-MaterialUndefendedPieceCountPlusV-vs-MaterialUndefendedPieceCount.jsonl"
+    },
+    {
+      "card": "pair12-MaterialUndefendedPieceCount-vs-Material",
+      "upper": "MaterialUndefendedPieceCount",
+      "lower": "Material",
+      "extended": false,
+      "games": 20,
+      "wins": 20,
+      "draws": 0,
+      "losses": 0,
+      "invalid": 0,
+      "score_rate": 1.0,
+      "llr": 2.7952388475031724,
+      "decision": "adopt",
+      "reasons": {
+        "checkmate": 20
+      },
+      "elapsed_seconds": 10.8,
+      "output_path": "data/strength-order/pair12-MaterialUndefendedPieceCount-vs-Material.jsonl"
+    },
+    {
+      "card": "pair13-Material-vs-Random",
+      "upper": "Material",
+      "lower": "Random",
+      "extended": false,
+      "games": 20,
+      "wins": 20,
+      "draws": 0,
+      "losses": 0,
+      "invalid": 0,
+      "score_rate": 1.0,
+      "llr": 2.7952388475031724,
+      "decision": "adopt",
+      "reasons": {
+        "checkmate": 20
+      },
+      "elapsed_seconds": 6.5,
+      "output_path": "data/strength-order/pair13-Material-vs-Random.jsonl"
+    }
+  ]
+}

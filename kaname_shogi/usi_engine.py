@@ -413,17 +413,17 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
                     "id name kaname-shogi",
                     "id author kaname-shogi project",
                     # Difficultyは宣言順にGUIへ表示されるため、強い順の
-                    # 降順に並べる。深さ3Lv1と深さ2Lv1は実測でほぼ互角
-                    # だが、深さの上限が高い方を上に置く。
+                    # 降順に並べる。並びは2026-12-14〜15の全方式強さ順
+                    # 測定（隣接13組、docs/methods.md）の結果に基づく。
                     "option name Difficulty type combo default Random "
-                    "var AlphaBeta4Lv1 var AlphaBeta4Q4 var AlphaBeta4Q2 "
-                    "var AlphaBeta4 var FullWidth4 "
-                    "var AlphaBeta3Lv1 var AlphaBeta2Lv1 var TwoPlyMaterial "
-                    "var AlphaBeta1Lv1 "
                     "var MaterialUndefendedPieceValuePlusV "
-                    "var MaterialUndefendedPieceCountPlusV "
+                    "var AlphaBeta2Lv1 "
                     "var MaterialUndefendedPieceCount "
-                    "var Material var Random",
+                    "var MaterialUndefendedPieceCountPlusV "
+                    "var AlphaBeta3Lv1 var TwoPlyMaterial "
+                    "var AlphaBeta4Lv1 var AlphaBeta4 var FullWidth4 "
+                    "var AlphaBeta4Q4 var Material var AlphaBeta4Q2 "
+                    "var AlphaBeta1Lv1 var Random",
                     "usiok",
                 ):
                     emit(response)
