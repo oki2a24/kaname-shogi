@@ -73,7 +73,7 @@ class UsiEngineLauncherTests(unittest.TestCase):
             result.stdout,
             "id name kaname-shogi\n"
             "id author kaname-shogi project\n"
-            "option name Difficulty type combo default Random var MaterialUndefendedPieceValuePlusV var AlphaBeta2Lv1 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4Lv1 var AlphaBeta4 var FullWidth4 var AlphaBeta4Q4 var Material var AlphaBeta4Q2 var AlphaBeta1Lv1 var Random\n"
+            "option name Difficulty type combo default Random var AlphaBeta4Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random\n"
             "usiok\n",
         )
         self.assertEqual(result.stderr, "")
@@ -127,7 +127,7 @@ class UsiEngineLauncherTests(unittest.TestCase):
             [
                 "id name kaname-shogi",
                 "id author kaname-shogi project",
-                "option name Difficulty type combo default Random var MaterialUndefendedPieceValuePlusV var AlphaBeta2Lv1 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4Lv1 var AlphaBeta4 var FullWidth4 var AlphaBeta4Q4 var Material var AlphaBeta4Q2 var AlphaBeta1Lv1 var Random",
+                "option name Difficulty type combo default Random var AlphaBeta4Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
                 "usiok",
             ],
         )
