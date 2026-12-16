@@ -64,6 +64,7 @@ MCTS研究の全体学習と接続設計・実装計画の承認を終え、MCTS
 
 | テーマ | 学習記録 | 確定知識 | 設計仕様 | 実装計画 | 引き継ぎ |
 | --- | --- | --- | --- | --- | --- |
+| テスト時間予算の警告とプロパティテスト第一段階（補助・実装/検証/独立レビュー/記録済み、main取り込み・理解確認待ち） | [学習記録](learning/test-time-budget-property-tests.md) | [検出力点検](knowledge/test-coverage-review.md) | — | [承認済み実装計画](plans/2026-12-16-test-time-budget-property-tests-implementation-plan.md) | — |
 | MCTS研究の全体学習と静止探索接続の比較CLI実装（実装・全体検証・短いCLI確認・最終レビュー指摘修正・local main統合・理解確認済み。Minor 1件保留、pushと長時間比較は未実施。次テーマ選択待ち） | [学習・本人回答・実施記録](learning/mcts-qsearch-comparison.md) | — | [承認済み設計](plans/2026-11-12-mcts-qsearch-comparison-design.md) | [承認済み実装計画](plans/2026-11-12-mcts-qsearch-comparison-implementation-plan.md) | [開始時の引き継ぎ](handover-mcts-qsearch-connection.md) |
 | 静止探索を通常対局で使い、時間と成績を測る（通常CLI・USI・ShogiHome観察・各20局比較・main統合・理解確認まで完了。一般棋力と人間相手の完局性は未判定） | [合意・実装・比較結果・本人回答](learning/quiescence-search-game-evaluation.md)、[40局分析](../data/comparison/runs/quiescence-game-evaluation-main-2026-11-08/analysis-summary.json) | [USI応答](knowledge/usi-engine-response.md)、[探索停止](knowledge/search-stop.md)、[時計予算](knowledge/time-budget.md) | [本人承認済み設計](plans/2026-11-08-quiescence-main-comparison-design.md) | [承認済み計画・実績](plans/2026-11-08-quiescence-main-comparison-implementation-plan.md) | [開始時の引き継ぎ](handover-quiescence-search-game-evaluation.md) |
 | 成りに近づく進行度を学び設計する（旧主線からの未完了帰還候補） | — | — | — | — | [再開手順とプロンプト](handover-promotion-progress-evaluation.md) |
