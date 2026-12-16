@@ -191,6 +191,9 @@ def make_controlled_operations(
     def prepare(
         position: Position, control: SearchControl
     ) -> PreparedRoot[Move] | SearchInterrupted:
+        # 予備手は生成順の最初の合法手のままにする。深さ1の根候補が
+        # 一つも評価完了しないまま停止した場合だけ使われ、通常の予算では
+        # 起きないため、並び替えの対象にしない。
         result = first_legal_move_controlled(
             position, control=control, protect_first_legal=True
         )

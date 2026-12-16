@@ -88,9 +88,8 @@ def ordering_sample_positions() -> tuple[RandomGamePosition, ...]:
 
     深さ2探索の所要時間を実測し、全体の時間予算を大きく超えない
     手数目を選んだ。先手・後手と持ち駒あり・なしの局面を混ぜる。
-    将来の並び替え実装では、逆転ラッパーを実際の並び替え関数へ
-    差し替えて同じ標本を使う。制御付き操作側だけに並び替えが入る
-    場合は、この標本をその経路でも試す必要がある。
+    並び替え実装では、実際の並び替え関数へ差し替えて同じ標本を使う。
+    制御なし・制御付きの両経路で試す。
     """
     samples = []
     for seed, ply in zip(SEEDS, ORDERING_SAMPLE_PLIES, strict=True):

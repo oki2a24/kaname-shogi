@@ -1,0 +1,656 @@
+{
+  "budget_ms": {
+    "target": 6000,
+    "maximum": 12000
+  },
+  "positions": [
+    {
+      "name": "initial",
+      "sfen": "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
+      "depths": {
+        "2": {
+          "plain": {
+            "visited_nodes": 208,
+            "seconds_median": 0.466,
+            "seconds_runs": [
+              0.451,
+              0.466,
+              0.5
+            ],
+            "score": [
+              0,
+              0
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 208,
+            "seconds_median": 0.488,
+            "seconds_runs": [
+              0.489,
+              0.488,
+              0.47
+            ],
+            "score": [
+              0,
+              0
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "3": {
+          "plain": {
+            "visited_nodes": 3573,
+            "seconds_median": 8.16,
+            "seconds_runs": [
+              8.278,
+              8.102,
+              8.16
+            ],
+            "score": [
+              0,
+              261
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 2755,
+            "seconds_median": 6.407,
+            "seconds_runs": [
+              6.407,
+              6.386,
+              6.413
+            ],
+            "score": [
+              0,
+              261
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "4": {
+          "plain": {
+            "visited_nodes": 34581,
+            "seconds_median": 81.093,
+            "seconds_runs": [
+              81.994,
+              80.192
+            ],
+            "score": [
+              0,
+              0
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 29643,
+            "seconds_median": 69.993,
+            "seconds_runs": [
+              68.822,
+              71.165
+            ],
+            "score": [
+              0,
+              0
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        }
+      },
+      "timed": {
+        "plain": {
+          "completed_depth": 3,
+          "used_evaluated_partial": false,
+          "completion": "STOPPED",
+          "seconds": 12.0
+        },
+        "ordered": {
+          "completed_depth": 3,
+          "used_evaluated_partial": true,
+          "completion": "STOPPED",
+          "seconds": 12.0
+        }
+      }
+    },
+    {
+      "name": "ordering-seed1-ply31",
+      "sfen": "l2g1g1nl/1r1k2sb1/psn1ppp1P/2pp3p1/1p7/PP1P1PP2/B1P1P1NP1/3KG1R1L/LNSG2S2 w P 1",
+      "depths": {
+        "2": {
+          "plain": {
+            "visited_nodes": 374,
+            "seconds_median": 0.952,
+            "seconds_runs": [
+              0.923,
+              0.996,
+              0.952
+            ],
+            "score": [
+              0,
+              -456
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 109,
+            "seconds_median": 0.287,
+            "seconds_runs": [
+              0.306,
+              0.282,
+              0.287
+            ],
+            "score": [
+              0,
+              -456
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "3": {
+          "plain": {
+            "visited_nodes": 6920,
+            "seconds_median": 18.911,
+            "seconds_runs": [
+              18.911,
+              19.039,
+              18.849
+            ],
+            "score": [
+              0,
+              -54
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 1527,
+            "seconds_median": 4.386,
+            "seconds_runs": [
+              4.381,
+              4.43,
+              4.386
+            ],
+            "score": [
+              0,
+              -54
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "4": {
+          "plain": {
+            "visited_nodes": 13138,
+            "seconds_median": 38.493,
+            "seconds_runs": [
+              38.808,
+              38.177
+            ],
+            "score": [
+              0,
+              -470
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 7094,
+            "seconds_median": 21.695,
+            "seconds_runs": [
+              21.695,
+              21.695
+            ],
+            "score": [
+              0,
+              -470
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        }
+      },
+      "timed": {
+        "plain": {
+          "completed_depth": 2,
+          "used_evaluated_partial": true,
+          "completion": "STOPPED",
+          "seconds": 12.0
+        },
+        "ordered": {
+          "completed_depth": 3,
+          "used_evaluated_partial": true,
+          "completion": "STOPPED",
+          "seconds": 12.0
+        }
+      }
+    },
+    {
+      "name": "ordering-seed3-ply40",
+      "sfen": "1n1g3n1/lkss2g1l/prppS1ppp/5pB2/1p2p4/2P2PP2/PP1PP2PP/L2K1GRS1/1NB2G1NL b - 1",
+      "depths": {
+        "2": {
+          "plain": {
+            "visited_nodes": 454,
+            "seconds_median": 1.342,
+            "seconds_runs": [
+              1.314,
+              1.342,
+              1.344
+            ],
+            "score": [
+              0,
+              977
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 119,
+            "seconds_median": 0.316,
+            "seconds_runs": [
+              0.306,
+              0.316,
+              0.316
+            ],
+            "score": [
+              0,
+              977
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": true
+        },
+        "3": {
+          "plain": {
+            "visited_nodes": 9918,
+            "seconds_median": 25.355,
+            "seconds_runs": [
+              25.372,
+              25.355,
+              25.155
+            ],
+            "score": [
+              0,
+              1992
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 2227,
+            "seconds_median": 6.997,
+            "seconds_runs": [
+              6.997,
+              7.04,
+              6.96
+            ],
+            "score": [
+              0,
+              1992
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "4": {
+          "plain": {
+            "visited_nodes": 68510,
+            "seconds_median": 214.561,
+            "seconds_runs": [
+              215.581,
+              213.54
+            ],
+            "score": [
+              0,
+              1199
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 4739,
+            "seconds_median": 13.7,
+            "seconds_runs": [
+              13.658,
+              13.742
+            ],
+            "score": [
+              0,
+              1199
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": true
+        }
+      },
+      "timed": {
+        "plain": {
+          "completed_depth": 2,
+          "used_evaluated_partial": true,
+          "completion": "STOPPED",
+          "seconds": 12.0
+        },
+        "ordered": {
+          "completed_depth": 3,
+          "used_evaluated_partial": false,
+          "completion": "STOPPED",
+          "seconds": 7.69
+        }
+      }
+    },
+    {
+      "name": "ordering-seed4-ply41",
+      "sfen": "lns2g1nb/1g1r2s1l/1pp1pkp2/3p3pp/p2PPpP2/P4PSP1/1PP1G3P/1BSR5/LN1G2KNL w - 1",
+      "depths": {
+        "2": {
+          "plain": {
+            "visited_nodes": 363,
+            "seconds_median": 0.857,
+            "seconds_runs": [
+              0.857,
+              0.865,
+              0.857
+            ],
+            "score": [
+              0,
+              -56
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 145,
+            "seconds_median": 0.343,
+            "seconds_runs": [
+              0.344,
+              0.343,
+              0.343
+            ],
+            "score": [
+              0,
+              -56
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "3": {
+          "plain": {
+            "visited_nodes": 5104,
+            "seconds_median": 12.879,
+            "seconds_runs": [
+              12.879,
+              13.058,
+              12.721
+            ],
+            "score": [
+              0,
+              324
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 1378,
+            "seconds_median": 3.489,
+            "seconds_runs": [
+              3.485,
+              3.489,
+              3.508
+            ],
+            "score": [
+              0,
+              324
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "4": {
+          "plain": {
+            "visited_nodes": 77460,
+            "seconds_median": 186.878,
+            "seconds_runs": [
+              188.316,
+              185.439
+            ],
+            "score": [
+              0,
+              -75
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 5796,
+            "seconds_median": 14.429,
+            "seconds_runs": [
+              14.209,
+              14.648
+            ],
+            "score": [
+              0,
+              -75
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        }
+      },
+      "timed": {
+        "plain": {
+          "completed_depth": 2,
+          "used_evaluated_partial": true,
+          "completion": "STOPPED",
+          "seconds": 12.0
+        },
+        "ordered": {
+          "completed_depth": 3,
+          "used_evaluated_partial": true,
+          "completion": "STOPPED",
+          "seconds": 12.0
+        }
+      }
+    },
+    {
+      "name": "early-seed1-ply10",
+      "sfen": "ln2kg1nl/1rsg2sb1/p1ppppp1p/1p5p1/9/P2P5/1PP1PPPPP/1B1K2R2/LNSG1GSNL b - 1",
+      "depths": {
+        "2": {
+          "plain": {
+            "visited_nodes": 297,
+            "seconds_median": 0.707,
+            "seconds_runs": [
+              0.707,
+              0.711,
+              0.707
+            ],
+            "score": [
+              0,
+              -4
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 297,
+            "seconds_median": 0.708,
+            "seconds_runs": [
+              0.708,
+              0.708,
+              0.714
+            ],
+            "score": [
+              0,
+              -4
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "3": {
+          "plain": {
+            "visited_nodes": 4984,
+            "seconds_median": 10.608,
+            "seconds_runs": [
+              10.631,
+              10.583,
+              10.608
+            ],
+            "score": [
+              0,
+              241
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 4349,
+            "seconds_median": 9.283,
+            "seconds_runs": [
+              9.289,
+              9.283,
+              9.275
+            ],
+            "score": [
+              0,
+              241
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "4": {
+          "plain": {
+            "visited_nodes": 43420,
+            "seconds_median": 103.919,
+            "seconds_runs": [
+              104.037,
+              103.8
+            ],
+            "score": [
+              0,
+              -223
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 37353,
+            "seconds_median": 87.163,
+            "seconds_runs": [
+              89.002,
+              85.323
+            ],
+            "score": [
+              0,
+              -223
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        }
+      },
+      "timed": {
+        "plain": {
+          "completed_depth": 3,
+          "used_evaluated_partial": false,
+          "completion": "STOPPED",
+          "seconds": 11.539
+        },
+        "ordered": {
+          "completed_depth": 3,
+          "used_evaluated_partial": false,
+          "completion": "STOPPED",
+          "seconds": 10.209
+        }
+      }
+    },
+    {
+      "name": "late-seed2-ply80",
+      "sfen": "ln2g1s2/2R2+S1bl/1+P1gppnk1/pP2P1p1p/3p3p1/2PP1PP2/P1B4PP/L2S1GR1L/1N2GKSN1 b P 1",
+      "depths": {
+        "2": {
+          "plain": {
+            "visited_nodes": 258,
+            "seconds_median": 0.703,
+            "seconds_runs": [
+              0.703,
+              0.71,
+              0.699
+            ],
+            "score": [
+              0,
+              4565
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 130,
+            "seconds_median": 0.331,
+            "seconds_runs": [
+              0.33,
+              0.331,
+              0.331
+            ],
+            "score": [
+              0,
+              4565
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "3": {
+          "plain": {
+            "visited_nodes": 6844,
+            "seconds_median": 14.254,
+            "seconds_runs": [
+              14.254,
+              14.199,
+              14.263
+            ],
+            "score": [
+              0,
+              5704
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 2947,
+            "seconds_median": 7.021,
+            "seconds_runs": [
+              7.002,
+              7.035,
+              7.021
+            ],
+            "score": [
+              0,
+              5704
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        },
+        "4": {
+          "plain": {
+            "visited_nodes": 45494,
+            "seconds_median": 126.503,
+            "seconds_runs": [
+              129.434,
+              123.572
+            ],
+            "score": [
+              0,
+              4597
+            ]
+          },
+          "ordered": {
+            "visited_nodes": 5977,
+            "seconds_median": 14.488,
+            "seconds_runs": [
+              14.431,
+              14.545
+            ],
+            "score": [
+              0,
+              4597
+            ]
+          },
+          "score_match": true,
+          "best_move_changed": false
+        }
+      },
+      "timed": {
+        "plain": {
+          "completed_depth": 3,
+          "used_evaluated_partial": false,
+          "completion": "STOPPED",
+          "seconds": 9.37
+        },
+        "ordered": {
+          "completed_depth": 3,
+          "used_evaluated_partial": false,
+          "completion": "STOPPED",
+          "seconds": 7.484
+        }
+      }
+    }
+  ]
+}

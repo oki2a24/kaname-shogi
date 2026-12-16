@@ -14,8 +14,8 @@ from property_support import (
 
 from kaname_shogi.model import BasicPieceType, Square
 from kaname_shogi.movegen import is_in_check, legal_moves, position_after_move
-from kaname_shogi.search import alpha_beta, shogi
-from kaname_shogi.search.contracts import NodeInspection, SearchOperations
+from kaname_shogi.search import alpha_beta, iterative_deepening, shogi
+from kaname_shogi.search_control import SearchControl
 from kaname_shogi.sfen import format_sfen, parse_sfen
 
 
@@ -100,12 +100,12 @@ class PropertyInvariantTests(unittest.TestCase):
                 self.assertEqual(sample.sfen, original_sfen, msg=message)
 
     def test_move_order_does_not_change_fixed_depth_score_or_move_set(self):
-        """合法手の順序を逆転しても、固定深さのスコアと手の集合は変わらない。
+        """実際の並び替えでも、固定深さのスコアと手の集合は変わらない。
 
-        why: 将来の手の並び替え導入時に、並び替えが手を落としたり
-        読み切った探索の値を変えたりする誤りを検出する安全網にする。
-        同点の最善手は順序で変わりうるため比較しない。時間制限下の
-        部分採用では順序が結果に影響するのが目的であり、対象にしない。
+        why: 並び替えが手を落としたり読み切った探索の値を変えたりする
+        誤りを検出する安全網にする。同点の最善手は順序で変わりうるため
+        比較しない。時間制限下の部分採用では順序が結果に影響するのが
+        目的であり、対象にしない。制御なし・制御付きの両経路で試す。
         """
         for sample in ordering_sample_positions():
             with self.subTest(seed=sample.seed, ply=sample.ply):
@@ -113,31 +113,43 @@ class PropertyInvariantTests(unittest.TestCase):
                 operations = shogi.make_operations(
                     position.side_to_move, evaluation="lv1"
                 )
-
-                def reversed_inspect(target, operations=operations, sample=sample):
-                    inspected = operations.inspect(target)
-                    reversed_moves = tuple(reversed(inspected.moves))
-                    if Counter(reversed_moves) != Counter(inspected.moves):
-                        raise AssertionError(
-                            f"{sample.describe()} move multiset changed by reordering"
-                        )
-                    return NodeInspection(
-                        reversed_moves,
-                        inspected.maximizing,
-                        inspected.terminal_score,
-                    )
-
-                reversed_operations = SearchOperations(
-                    reversed_inspect, operations.advance, operations.evaluate
+                ordered_operations = shogi.make_operations(
+                    position.side_to_move, evaluation="lv1", move_ordering=True
                 )
                 self.assertEqual(
                     Counter(operations.inspect(position).moves),
-                    Counter(reversed_operations.inspect(position).moves),
+                    Counter(ordered_operations.inspect(position).moves),
                     msg=sample.describe(),
                 )
                 self.assertEqual(
                     alpha_beta.search(position, 2, operations).score,
-                    alpha_beta.search(position, 2, reversed_operations).score,
+                    alpha_beta.search(position, 2, ordered_operations).score,
+                    msg=sample.describe(),
+                )
+                controlled = shogi.make_controlled_operations(
+                    position.side_to_move, evaluation="lv1"
+                )
+                ordered_controlled = shogi.make_controlled_operations(
+                    position.side_to_move, evaluation="lv1", move_ordering=True
+                )
+                self.assertEqual(
+                    Counter(controlled.inspect(position, SearchControl(None, 0)).moves),
+                    Counter(
+                        ordered_controlled.inspect(
+                            position, SearchControl(None, 0)
+                        ).moves
+                    ),
+                    msg=sample.describe(),
+                )
+                plain_result = iterative_deepening.search_controlled(
+                    position, 2, controlled, SearchControl(None, 0)
+                )
+                ordered_result = iterative_deepening.search_controlled(
+                    position, 2, ordered_controlled, SearchControl(None, 0)
+                )
+                self.assertEqual(
+                    plain_result.last_completed.result.score,
+                    ordered_result.last_completed.result.score,
                     msg=sample.describe(),
                 )
 

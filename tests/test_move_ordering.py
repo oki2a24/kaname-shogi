@@ -19,7 +19,12 @@ from kaname_shogi.model import (
     create_initial_position,
 )
 from kaname_shogi.move import BoardMove, DropMove
-from kaname_shogi.movegen import MoveSelectionPolicy, legal_moves
+from kaname_shogi.movegen import (
+    MoveSelectionPolicy,
+    SearchCompletion,
+    SearchResult,
+    legal_moves,
+)
 from kaname_shogi.search import shogi
 from kaname_shogi.search_control import SearchControl
 from kaname_shogi.sfen import SfenPosition, format_sfen, parse_sfen
@@ -124,6 +129,30 @@ class MoveOrderingTests(unittest.TestCase):
         ordered = shogi.order_moves(position, (quiet, drop, promoting))
         self.assertEqual(ordered, (promoting, quiet, drop))
 
+    def test_capture_comes_before_promotion_quiet_and_drop(self):
+        """駒取りは、取らない成り・静かな手・駒打ちより先に来る。
+
+        why: カテゴリ優先（駒取り＞成り＞その他）が入れ替わると、
+        並び替えの本体である優先順位が崩れる誤りを検出するため。
+        低価値の歩取りでもカテゴリで先に来ることを固定する。
+        """
+        position = _position(
+            {
+                Square(9, 9): _sente(PieceType.KING),
+                Square(1, 1): _gote(PieceType.KING),
+                Square(5, 5): _sente(PieceType.PAWN),
+                Square(5, 4): _gote(PieceType.PAWN),
+                Square(6, 4): _sente(PieceType.PAWN),
+                Square(7, 7): _sente(PieceType.PAWN),
+            }
+        )
+        drop = DropMove(BasicPieceType.ROOK, Square(4, 5))
+        quiet = BoardMove(Square(7, 7), Square(7, 6), False)
+        promoting = BoardMove(Square(6, 4), Square(6, 3), True)
+        capture = BoardMove(Square(5, 5), Square(5, 4), False)
+        ordered = shogi.order_moves(position, (drop, quiet, promoting, capture))
+        self.assertEqual(ordered, (capture, promoting, drop, quiet))
+
     def test_ties_keep_generation_order_including_drops(self):
         """同点の手と駒打ち同士は、入力の相対順を保つ。
 
@@ -142,7 +171,7 @@ class MoveOrderingTests(unittest.TestCase):
         quiet_b = BoardMove(Square(6, 7), Square(6, 6), False)
         drop_rook = DropMove(BasicPieceType.ROOK, Square(5, 5))
         drop_bishop = DropMove(BasicPieceType.BISHOP, Square(4, 5))
-        moves = (quiet_a, drop_rook, quiet_b, drop_bishop)
+        moves = (quiet_a, drop_bishop, quiet_b, drop_rook)
         self.assertEqual(shogi.order_moves(position, moves), moves)
 
     def test_move_set_is_preserved_and_position_unchanged(self):
@@ -251,7 +280,8 @@ class OrderedPolicyTests(unittest.TestCase):
         why: 片方の経路だけ配線すると、入口によって強さが
         食い違う誤りを検出するため。
         """
-        position = create_initial_position()
+        # 初期局面の深さ4探索は重いため、駒の少ない局面で配線だけ確認する。
+        position = parse_sfen("8k/9/4g4/4p4/4RS3/9/9/9/K8 b - 1").position
         with patch.object(
             game_search.shogi,
             "make_operations",
@@ -296,6 +326,43 @@ class OrderedPolicyTests(unittest.TestCase):
             "var AlphaBeta3Lv1",
             option_line,
         )
+
+    def test_usi_setoption_ordered_applies_ordered_policy(self):
+        """USIでAlphaBeta4Lv1Orderedを選ぶと新方式で探索する。
+
+        why: 宣言に名前があっても対応表のキーが誤っていると、
+        選択が無言で既定のRandomのままになる誤りを検出するため。
+        """
+        calls = []
+        outputs = []
+
+        def choose(position, policy, rng, control):
+            moves = legal_moves(position)
+            calls.append(policy)
+            return SearchResult(SearchCompletion.COMPLETE, moves[0] if moves else None)
+
+        commands = iter(
+            [
+                "setoption name Difficulty value AlphaBeta4Lv1Ordered",
+                "position startpos moves 7g7f",
+                "go",
+                "quit",
+            ]
+        )
+
+        def read():
+            try:
+                return next(commands)
+            except StopIteration as error:
+                raise EOFError from error
+
+        with patch.object(usi_engine, "search_move", side_effect=choose):
+            usi_engine.run_usi_engine(
+                read,
+                outputs.append,
+                time_config=TimeManagementConfig(20, Fraction(2), Fraction(3, 4), 2000),
+            )
+        self.assertEqual(calls, [MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED])
 
     def test_cli_choice_15_selects_ordered_policy(self):
         """通常CLIの15番で並び替えあり方式を選べる。
