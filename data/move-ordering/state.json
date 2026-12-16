@@ -1,0 +1,43 @@
+{
+  "status": "completed",
+  "updated_at": "2026-12-17T00:31:17+0900",
+  "summaries": [
+    {
+      "phase": "screening",
+      "card": "screening-ordered-vs-alphabeta4lv1",
+      "games": 20,
+      "wins": 12,
+      "draws": 3,
+      "losses": 5,
+      "invalid": 0,
+      "score_rate": 0.675,
+      "llr": 0.8304131803291053,
+      "decision": "adopt",
+      "reasons": {
+        "checkmate": 17,
+        "repetition": 3
+      },
+      "elapsed_seconds": 4872.9,
+      "output_path": "data/move-ordering/screening.jsonl"
+    },
+    {
+      "phase": "main",
+      "card": "main-ordered-vs-alphabeta4lv1",
+      "games": 80,
+      "wins": 53,
+      "draws": 3,
+      "losses": 24,
+      "invalid": 0,
+      "score_rate": 0.68125,
+      "llr": 3.4727931572528883,
+      "decision": "adopt",
+      "reasons": {
+        "perpetual_check_loss": 4,
+        "checkmate": 73,
+        "repetition": 3
+      },
+      "elapsed_seconds": 23013.0,
+      "output_path": "data/move-ordering/main.jsonl"
+    }
+  ]
+}
