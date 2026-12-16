@@ -495,6 +495,36 @@ class AlphaTests(unittest.TestCase):
         self.assertIn("WARNING", stderr.getvalue())
         self.assertIn("test_alpha", stderr.getvalue())
 
+    def test_cli_time_budget_warning_keeps_failure_exit_code(self):
+        """テスト失敗と予算超過が重なっても終了コード1と警告の両方を保つ。
+
+        why: 警告を足したことで失敗が成功に化けたり、失敗時に警告が
+        消えて時間の物差しが読めなくなったりする誤りを検出するため。
+        """
+        self.write_test(
+            "test_failure.py",
+            """import unittest
+
+class FailureTests(unittest.TestCase):
+    def test_fails(self):
+        self.fail("intentional failure")
+""",
+        )
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+
+        with (
+            patch.object(parallel, "PROJECT_ROOT", self.root),
+            patch.object(parallel, "TIME_BUDGET_SECONDS", 0.0),
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+        ):
+            exit_code = parallel.main(["--workers", "1"])
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("FAILED modules: test_failure", stdout.getvalue())
+        self.assertIn("WARNING", stderr.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

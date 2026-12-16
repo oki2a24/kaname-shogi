@@ -17,7 +17,8 @@ START_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"
 SEEDS = (1, 2, 3, 4)
 MAX_PLY = 120
 SAMPLE_INTERVAL = 4
-ORDERING_SAMPLE_PLY = 20
+# seed順の標本手数。先手・後手と持ち駒あり・なしを混ぜる。
+ORDERING_SAMPLE_PLIES = (31, 40, 40, 41)
 
 
 @dataclass(frozen=True)
@@ -74,8 +75,11 @@ def all_positions() -> tuple[RandomGamePosition, ...]:
 
 def sampled_positions() -> tuple[RandomGamePosition, ...]:
     """合法手健全性の標本として、一定間隔ごとの局面を返す。"""
+    # seedで標本開始位置をずらし、先手局面だけに偏らないようにする。
     return tuple(
-        position for position in all_positions() if position.ply % SAMPLE_INTERVAL == 0
+        position
+        for position in all_positions()
+        if (position.ply + position.seed) % SAMPLE_INTERVAL == 0
     )
 
 
@@ -83,7 +87,18 @@ def ordering_sample_positions() -> tuple[RandomGamePosition, ...]:
     """並び替え不変性の標本として、各seedの一定手数目の局面を返す。
 
     深さ2探索の所要時間を実測し、全体の時間予算を大きく超えない
-    手数目を選んだ。将来の並び替え実装では、逆転ラッパーを実際の
-    並び替え関数へ差し替えて同じ標本を使う。
+    手数目を選んだ。先手・後手と持ち駒あり・なしの局面を混ぜる。
+    将来の並び替え実装では、逆転ラッパーを実際の並び替え関数へ
+    差し替えて同じ標本を使う。制御付き操作側だけに並び替えが入る
+    場合は、この標本をその経路でも試す必要がある。
     """
-    return tuple(random_game(seed)[ORDERING_SAMPLE_PLY] for seed in SEEDS)
+    samples = []
+    for seed, ply in zip(SEEDS, ORDERING_SAMPLE_PLIES, strict=True):
+        game = random_game(seed)
+        if ply >= len(game):
+            raise AssertionError(
+                f"seed={seed} ply={ply} の標本局面が生成範囲外です"
+                f"（生成局面数={len(game)}）"
+            )
+        samples.append(game[ply])
+    return tuple(samples)

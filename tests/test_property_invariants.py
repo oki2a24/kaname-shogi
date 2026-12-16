@@ -1,6 +1,7 @@
 """ランダム自己対局の局面で、実装が保証する不変条件を確認する。"""
 
 import unittest
+from collections import Counter
 
 from property_support import (
     MAX_PLY,
@@ -42,8 +43,12 @@ class PropertyInvariantTests(unittest.TestCase):
         """
         for sample in all_positions():
             sfen = sample.sfen
-            parsed = parse_sfen(sfen)
+            try:
+                parsed = parse_sfen(sfen)
+            except Exception as error:
+                self.fail(f"{sample.describe()} parse_sfen failed: {error!r}")
             self.assertEqual(format_sfen(parsed), sfen, msg=sample.describe())
+            self.assertEqual(parsed.move_number, sample.ply + 1, msg=sample.describe())
             # 文字列の一致だけでは、書出しが情報を落としても読込み後の
             # 再書出しが同じ文字列になり検出できない。元の局面そのものと
             # 盤面・手番・持ち駒枚数を比べる。
@@ -84,7 +89,10 @@ class PropertyInvariantTests(unittest.TestCase):
             original_sfen = sample.sfen
             for move in legal_moves(position):
                 message = f"{sample.describe()} move={move}"
-                after = position_after_move(position, move)
+                try:
+                    after = position_after_move(position, move)
+                except Exception as error:
+                    self.fail(f"{message} position_after_move failed: {error!r}")
                 self.assertIsNot(after.side_to_move, position.side_to_move, msg=message)
                 self.assertFalse(
                     is_in_check(after.board, position.side_to_move), msg=message
@@ -106,10 +114,15 @@ class PropertyInvariantTests(unittest.TestCase):
                     position.side_to_move, evaluation="lv1"
                 )
 
-                def reversed_inspect(target, operations=operations):
+                def reversed_inspect(target, operations=operations, sample=sample):
                     inspected = operations.inspect(target)
+                    reversed_moves = tuple(reversed(inspected.moves))
+                    if Counter(reversed_moves) != Counter(inspected.moves):
+                        raise AssertionError(
+                            f"{sample.describe()} move multiset changed by reordering"
+                        )
                     return NodeInspection(
-                        tuple(reversed(inspected.moves)),
+                        reversed_moves,
                         inspected.maximizing,
                         inspected.terminal_score,
                     )
@@ -118,8 +131,8 @@ class PropertyInvariantTests(unittest.TestCase):
                     reversed_inspect, operations.advance, operations.evaluate
                 )
                 self.assertEqual(
-                    set(operations.inspect(position).moves),
-                    set(reversed_operations.inspect(position).moves),
+                    Counter(operations.inspect(position).moves),
+                    Counter(reversed_operations.inspect(position).moves),
                     msg=sample.describe(),
                 )
                 self.assertEqual(
