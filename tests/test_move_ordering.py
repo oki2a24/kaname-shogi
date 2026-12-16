@@ -1,8 +1,13 @@
 """手の並び替え（駒取り・成り優先）の契約を確認する。"""
 
+import random
+import time
 import unittest
 from collections import Counter
+from fractions import Fraction
+from unittest.mock import patch
 
+from kaname_shogi import cli, game_search, usi_engine
 from kaname_shogi.model import (
     BasicPieceType,
     Board,
@@ -11,12 +16,14 @@ from kaname_shogi.model import (
     Position,
     Side,
     Square,
+    create_initial_position,
 )
 from kaname_shogi.move import BoardMove, DropMove
-from kaname_shogi.movegen import legal_moves
+from kaname_shogi.movegen import MoveSelectionPolicy, legal_moves
 from kaname_shogi.search import shogi
 from kaname_shogi.search_control import SearchControl
 from kaname_shogi.sfen import SfenPosition, format_sfen, parse_sfen
+from kaname_shogi.time_management import SearchBudget, TimeManagementConfig
 
 
 def _position(placements):
@@ -203,6 +210,106 @@ class MoveOrderingTests(unittest.TestCase):
         )
         inspected = controlled.inspect(position, SearchControl(None, 0))
         self.assertEqual(inspected.moves, expected)
+
+
+class OrderedPolicyTests(unittest.TestCase):
+    def test_ordered_policy_uses_depth4_lv1_with_ordering(self):
+        """新方式は深さ4・Lv1評価・並び替えありで制御付き探索する。
+
+        why: 方式名だけ追加して深さ・評価・並び替えの配線が
+        欠けると、AlphaBeta4Lv1との差が測れなくなるため。
+        """
+        position = create_initial_position()
+        control = SearchControl(SearchBudget(300, 600), time.monotonic_ns())
+        with (
+            patch.object(
+                game_search.shogi,
+                "make_controlled_operations",
+                wraps=game_search.shogi.make_controlled_operations,
+            ) as make_operations,
+            patch.object(
+                game_search.iterative_deepening,
+                "search_controlled",
+                wraps=game_search.iterative_deepening.search_controlled,
+            ) as search_controlled,
+        ):
+            result = game_search.search_move_detailed(
+                position,
+                MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED,
+                random.Random(1),
+                control,
+            )
+        make_operations.assert_called_once_with(
+            Side.SENTE, evaluation="lv1", move_ordering=True
+        )
+        self.assertEqual(search_controlled.call_args.args[1], 4)
+        self.assertIn(result.response.move, legal_moves(position))
+
+    def test_ordered_policy_uncontrolled_path_uses_ordering(self):
+        """制御なし経路でも新方式は並び替えありで探索する。
+
+        why: 片方の経路だけ配線すると、入口によって強さが
+        食い違う誤りを検出するため。
+        """
+        position = create_initial_position()
+        with patch.object(
+            game_search.shogi,
+            "make_operations",
+            wraps=game_search.shogi.make_operations,
+        ) as make_operations:
+            move = game_search.choose_move(
+                position,
+                legal_moves(position),
+                MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED,
+                random.Random(1),
+            )
+        make_operations.assert_called_once_with(
+            Side.SENTE, evaluation="lv1", move_ordering=True
+        )
+        self.assertIn(move, legal_moves(position))
+
+    def test_usi_difficulty_lists_ordered_after_alpha_beta2_lv1(self):
+        """USI Difficultyに新方式がAlphaBeta2Lv1の直後へ仮置きされる。
+
+        why: 未測定の新方式でGUI初期選択（2番目のAlphaBeta2Lv1）が
+        意図せず変わる誤りと、宣言漏れを検出するため。
+        """
+        outputs = []
+        commands = iter(["usi"])
+
+        def read():
+            try:
+                return next(commands)
+            except StopIteration as error:
+                raise EOFError from error
+
+        usi_engine.run_usi_engine(
+            read,
+            outputs.append,
+            time_config=TimeManagementConfig(20, Fraction(2), Fraction(3, 4), 2000),
+        )
+        option_line = next(
+            line for line in outputs if line.startswith("option name Difficulty")
+        )
+        self.assertIn(
+            "var AlphaBeta4Lv1 var AlphaBeta2Lv1 var AlphaBeta4Lv1Ordered "
+            "var AlphaBeta3Lv1",
+            option_line,
+        )
+
+    def test_cli_choice_15_selects_ordered_policy(self):
+        """通常CLIの15番で並び替えあり方式を選べる。
+
+        why: CLI選択肢への追加漏れで、CVC操作確認や対局で
+        新方式を使えない誤りを検出するため。
+        """
+        outputs = []
+        answers = iter(["15", "1"])
+        policy = cli.choose_move_selection_policy(
+            input_fn=lambda: next(answers), output_fn=outputs.append
+        )
+        self.assertEqual(policy, MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED)
+        self.assertIn("15: 探索手数：αβ最大4手＋Lv1手作り評価＋並び替え", outputs[0])
 
 
 if __name__ == "__main__":

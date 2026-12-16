@@ -44,6 +44,9 @@ _USI_DIFFICULTY_VALUES = {
     "alphabeta1lv1": MoveSelectionPolicy.ONE_PLY_ALPHA_BETA_LV1,
     "alphabeta2lv1": MoveSelectionPolicy.TWO_PLY_ALPHA_BETA_LV1,
     "alphabeta3lv1": MoveSelectionPolicy.THREE_PLY_ALPHA_BETA_LV1,
+    # AlphaBeta4Lv1Orderedは深さ4・Lv1手作り評価のまま、駒取り・
+    # 成り優先の手の並び替えだけを加えた方式である。
+    "alphabeta4lv1ordered": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED,
     # 旧設定名を受け入れながら、選択欄はUの集計方法が分かる名称にする。
     "materialundefendedpiece": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
     "materialundefendedpiececount": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
@@ -417,7 +420,11 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
                     # 測定（隣接13組＋追加直接対局7組、計460局、
                     # docs/methods.md）の結果に基づく。
                     "option name Difficulty type combo default Random "
+                    # AlphaBeta4Lv1Orderedは未測定のため、GUI初期選択
+                    # （2番目のAlphaBeta2Lv1）を変えない位置へ仮置きする。
+                    # 対局測定後に強さ順へ並び替える。
                     "var AlphaBeta4Lv1 var AlphaBeta2Lv1 "
+                    "var AlphaBeta4Lv1Ordered "
                     "var AlphaBeta3Lv1 var TwoPlyMaterial "
                     "var AlphaBeta4 "
                     "var MaterialUndefendedPieceValuePlusV "

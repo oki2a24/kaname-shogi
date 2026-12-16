@@ -49,6 +49,10 @@ class MoveSelectionPolicy(Enum):
     ONE_PLY_ALPHA_BETA_LV1 = auto()
     TWO_PLY_ALPHA_BETA_LV1 = auto()
     THREE_PLY_ALPHA_BETA_LV1 = auto()
+    # 深さ上限4・Lv1手作り評価のまま、駒取り・成り優先の手の
+    # 並び替えだけを加えた方式。AlphaBeta4Lv1との差を測るため、
+    # 深さと評価は揃える。
+    FOUR_PLY_ALPHA_BETA_LV1_ORDERED = auto()
     MATERIAL_ROOK_MOBILITY = auto()
     MATERIAL_KING_SAFETY_MATERIAL_ONLY = auto()
     MATERIAL_KING_SAFETY = auto()

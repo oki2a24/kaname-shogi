@@ -68,7 +68,9 @@ class Lv1PolicyTests(unittest.TestCase):
                 random.Random(1),
                 control,
             )
-        make_operations.assert_called_once_with(Side.SENTE, evaluation="lv1")
+        make_operations.assert_called_once_with(
+            Side.SENTE, evaluation="lv1", move_ordering=False
+        )
         self.assertIn(result.response.move, legal_moves(position))
 
     def test_usi_difficulty_alpha_beta4_lv1_returns_legal_bestmove(self):
