@@ -298,11 +298,11 @@ class OrderedPolicyTests(unittest.TestCase):
         )
         self.assertIn(move, legal_moves(position))
 
-    def test_usi_difficulty_lists_ordered_after_alpha_beta2_lv1(self):
-        """USI Difficultyに新方式がAlphaBeta2Lv1の直後へ仮置きされる。
+    def test_usi_difficulty_lists_ordered_first(self):
+        """USI Difficultyに新方式が最強として先頭に並ぶ。
 
-        why: 未測定の新方式でGUI初期選択（2番目のAlphaBeta2Lv1）が
-        意図せず変わる誤りと、宣言漏れを検出するため。
+        why: 対局測定で採用された新方式が最強として先頭に来ず、
+        GUI初期選択（2番目のAlphaBeta4Lv1）が意図とずれる誤りを検出するため。
         """
         outputs = []
         commands = iter(["usi"])
@@ -322,7 +322,7 @@ class OrderedPolicyTests(unittest.TestCase):
             line for line in outputs if line.startswith("option name Difficulty")
         )
         self.assertIn(
-            "var AlphaBeta4Lv1 var AlphaBeta2Lv1 var AlphaBeta4Lv1Ordered "
+            "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta2Lv1 "
             "var AlphaBeta3Lv1",
             option_line,
         )

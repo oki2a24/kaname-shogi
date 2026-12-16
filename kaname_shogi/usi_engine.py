@@ -417,14 +417,14 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
                     "id author kaname-shogi project",
                     # Difficultyは宣言順にGUIへ表示されるため、強い順の
                     # 降順に並べる。並びは2026-12-14〜15の全方式強さ順
-                    # 測定（隣接13組＋追加直接対局7組、計460局、
-                    # docs/methods.md）の結果に基づく。
+                    # 測定（隣接13組＋追加直接対局7組、計480局）と、
+                    # 2026-12-16〜17の並び替え対局測定（本判定80局で
+                    # AlphaBeta4Lv1Orderedが53勝3分24敗、得点率0.681で
+                    # 採用）の結果に基づく（docs/methods.md）。
+                    # GUI初期選択は2番目のAlphaBeta4Lv1になる。
                     "option name Difficulty type combo default Random "
-                    # AlphaBeta4Lv1Orderedは未測定のため、GUI初期選択
-                    # （2番目のAlphaBeta2Lv1）を変えない位置へ仮置きする。
-                    # 対局測定後に強さ順へ並び替える。
-                    "var AlphaBeta4Lv1 var AlphaBeta2Lv1 "
-                    "var AlphaBeta4Lv1Ordered "
+                    "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 "
+                    "var AlphaBeta2Lv1 "
                     "var AlphaBeta3Lv1 var TwoPlyMaterial "
                     "var AlphaBeta4 "
                     "var MaterialUndefendedPieceValuePlusV "

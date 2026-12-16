@@ -50,8 +50,19 @@ ordering-seed2-ply40は、並び替えなし深さ4が30分以上終わらず
 
 ## 対局測定の結果
 
-（事前宣言 `docs/plans/2026-12-16-move-ordering-verification-predeclaration.md`
-どおりに実行し、結果をここへ記録する）
+事前宣言 `docs/plans/2026-12-16-move-ordering-verification-predeclaration.md`
+どおりに実行した（2026-12-16〜17、1分＋10秒秒読み、先後交換、
+共通8手ランダム序盤、並列4、無効局0）。
+
+- 選別20局: 12勝3分5敗、得点率0.675で通過。
+- 本判定80局: 53勝3分24敗、得点率0.681、LLR 3.473で
+  SPRT上側境界（2.944）に到達し、最大200局の途中で早期終了して採用。
+- Difficulty宣言順はAlphaBeta4Lv1Orderedを最強として先頭に置き、
+  将棋所の初期選択（2番目）はAlphaBeta4Lv1に変わる（本人の承認済み）。
+- 固定深さのスコアが一致しても、時間制限下では読み切れる深さと
+  部分採用の質が変わるため、対局の強さが変わったことが実測で示された。
+- 記録は `data/move-ordering/` 配下のJSON Lines、要約は同
+  `state.json` にある。
 
 ## 独立レビュー
 
