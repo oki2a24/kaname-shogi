@@ -414,6 +414,87 @@ class FailureTests(unittest.TestCase):
                 self.assertEqual(exit_code, 1)
                 self.assertIn(expected_diagnostic, stdout.getvalue())
 
+    def test_time_budget_warning_is_absent_within_budget(self):
+        """全体時間が予算内なら時間予算の警告を作らない。
+
+        why: 予算内でも警告が出ると、警告が常態化して物差しとして読まれなくなる。
+        """
+        results = [
+            parallel.ModuleResult("test_alpha", 0, "", "", 1, 0, 2.0),
+        ]
+
+        self.assertIsNone(parallel.time_budget_warning(results, 30.0))
+        self.assertIsNone(parallel.time_budget_warning(results, 29.9))
+
+    def test_time_budget_warning_lists_slowest_modules(self):
+        """予算超過時は全体時間・予算・遅いモジュール上位5件を警告に含める。
+
+        why: 超過した事実だけでなく、次に標本化や速度改善を検討する対象を
+        その場で分かるようにするため。
+        """
+        results = [
+            parallel.ModuleResult(f"test_{name}", 0, "", "", 1, 0, seconds)
+            for name, seconds in (
+                ("alpha", 1.0),
+                ("bravo", 9.0),
+                ("charlie", 3.0),
+                ("delta", 7.0),
+                ("echo", 5.0),
+                ("foxtrot", 8.0),
+                ("golf", 2.0),
+            )
+        ]
+
+        warning = parallel.time_budget_warning(results, 31.25)
+
+        self.assertIsNotNone(warning)
+        self.assertIn("31.250s", warning)
+        self.assertIn("30.000s", warning)
+        positions = [
+            warning.index(name)
+            for name in (
+                "test_bravo",
+                "test_foxtrot",
+                "test_delta",
+                "test_echo",
+                "test_charlie",
+            )
+        ]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn("test_golf", warning)
+        self.assertNotIn("test_alpha", warning)
+
+    def test_cli_time_budget_warning_goes_to_stderr_without_changing_exit_code(self):
+        """予算超過の警告は標準エラーへ出し、成功の終了コードを変えない。
+
+        why: 実行環境の負荷で時間は変動するため、予算は失敗判定ではなく
+        検討を促す物差しに留める。
+        """
+        self.write_test(
+            "test_alpha.py",
+            """import unittest
+
+class AlphaTests(unittest.TestCase):
+    def test_passes(self):
+        pass
+""",
+        )
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+
+        with (
+            patch.object(parallel, "PROJECT_ROOT", self.root),
+            patch.object(parallel, "TIME_BUDGET_SECONDS", 0.0),
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+        ):
+            exit_code = parallel.main(["--workers", "1"])
+
+        self.assertEqual(exit_code, 0)
+        self.assertIn("OK", stdout.getvalue())
+        self.assertIn("WARNING", stderr.getvalue())
+        self.assertIn("test_alpha", stderr.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

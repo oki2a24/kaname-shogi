@@ -12,6 +12,8 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+# 全体テストの時間予算（秒）。超過は警告のみで、失敗にはしない。
+TIME_BUDGET_SECONDS = 30.0
 _TEST_SUMMARY = re.compile(r"^Ran (\d+) tests? in [0-9.]+s$", re.MULTILINE)
 _SKIP_SUMMARY = re.compile(r"^OK \(.*\bskipped=(\d+)\b.*\)$", re.MULTILINE)
 _VALID_MODULE_NAME = re.compile(r"[_a-z]\w*\.py$", re.IGNORECASE)
@@ -173,6 +175,38 @@ def run_test_modules(modules, *, tests_dir, repo_root, workers):
     return [results[module] for module in modules]
 
 
+def time_budget_warning(results, elapsed_seconds, budget_seconds=None):
+    """全体時間が予算を超えた場合に、遅いモジュール付きの警告文を返す。
+
+    Args:
+        results: モジュール別結果の列。各要素はmoduleとelapsed_secondsを持つ。
+        elapsed_seconds: 全体実行にかかった秒数。
+        budget_seconds: 時間予算（秒）。Noneの場合はTIME_BUDGET_SECONDSを使う。
+
+    Returns:
+        予算内ならNone。超過時は全体時間・予算・遅いモジュール上位5件を
+        含む警告文（末尾改行付き）。
+
+    副作用はなく、入力を変更しない。警告は検討を促す物差しであり、
+    呼び出し側が終了コードへ反映してはならない。
+    """
+    budget = TIME_BUDGET_SECONDS if budget_seconds is None else budget_seconds
+    if elapsed_seconds <= budget:
+        return None
+    slowest = sorted(
+        results, key=lambda result: (-result.elapsed_seconds, result.module)
+    )[:5]
+    lines = [
+        "WARNING: test suite took "
+        f"{elapsed_seconds:.3f}s, exceeding the {budget:.3f}s time budget.",
+        "Slowest modules:",
+    ]
+    lines.extend(
+        f"  {result.module}: {result.elapsed_seconds:.3f}s" for result in slowest
+    )
+    return "\n".join(lines) + "\n"
+
+
 def _default_worker_count():
     """利用可能CPU数を最大4に抑え、1以上の既定値を返す。"""
     return min(4, max(1, os.cpu_count() or 1))
@@ -239,6 +273,9 @@ def main(argv=None):
     sys.stdout.write(
         f"\nRan {total_tests} tests across {len(results)} modules in {elapsed:.3f}s\n"
     )
+    warning = time_budget_warning(results, elapsed)
+    if warning is not None:
+        sys.stderr.write(warning)
     if failures:
         sys.stdout.write(f"FAILED modules: {', '.join(failures)}\n")
         return 1
