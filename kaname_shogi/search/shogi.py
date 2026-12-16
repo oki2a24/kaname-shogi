@@ -2,10 +2,10 @@
 
 from dataclasses import replace
 
-from ..evaluation import material_balance
+from ..evaluation import material_balance, piece_reference_value
 from ..lv1_evaluation import evaluate_lv1
-from ..model import Position, Side
-from ..move import Move
+from ..model import PieceType, Position, Side
+from ..move import BoardMove, Move
 from ..movegen import (
     first_legal_move_controlled,
     is_in_check,
@@ -26,9 +26,67 @@ from .diagnostics import SearchCounters
 from .quiescence import search as quiescence_search
 from .result import QuiescenceLimit, Score, SearchInterrupted
 
+# 玉を取る手の優先度。玉には参考価値が定義されていないため、
+# どの駒取りよりも先に読む大きな値として扱う。
+_KING_CAPTURE_VALUE = 1_000_000
+
+
+def _ordering_value(piece_type: PieceType) -> int:
+    """並び替え用の駒価値を返す。玉は参考価値表を引かず大きな値にする。"""
+    if piece_type is PieceType.KING:
+        return _KING_CAPTURE_VALUE
+    return piece_reference_value(piece_type)
+
+
+def order_moves(position: Position, moves: tuple[Move, ...]) -> tuple[Move, ...]:
+    """合法手を、良い手が先に読まれる順へ並び替えて返す操作。
+
+    引数:
+        position: 手を指す前の局面。変更しない。
+        moves: 同局面の合法手列（生成順）。
+
+    戻り値:
+        入力と同じ手の集合を並び替えた列。優先順は、駒取りの手
+        （取る駒の価値が高い順、同価値なら取る側の駒の価値が低い順、
+        同点なら成る手が先）、駒を取らない成りの手、その他の手
+        （静かな盤上移動と駒打ち）の順である。同点は入力の相対順を保つ。
+
+    副作用:
+        なし。局面と入力列を変更しない。
+
+    前提条件・設計理由:
+        movesはpositionの合法手であること。合法手生成の固定順は
+        データ境界として変えず、探索の都合である並び替えはこの
+        アダプタ側に置く。αβ探索では良い手を先に読むほど枝刈りが
+        効くため、駒取りと成りを優先する。王手優先・killer・
+        history・SEEは第一版に入れず、守られた駒を取る手の
+        過大優先は既知の粗さとして受け入れる。玉を取る手は
+        参考価値が未定義のため最優先として扱う。
+    """
+
+    def key(move: Move) -> tuple[int, int, int, int]:
+        if isinstance(move, BoardMove):
+            captured = position.board.piece_at(move.destination)
+            if captured is not None:
+                attacker = position.board.piece_at(move.source)
+                attacker_value = (
+                    _ordering_value(attacker.piece_type) if attacker is not None else 0
+                )
+                return (
+                    0,
+                    -_ordering_value(captured.piece_type),
+                    attacker_value,
+                    0 if move.promote else 1,
+                )
+            if move.promote:
+                return (1, 0, 0, 0)
+        return (2, 0, 0, 0)
+
+    return tuple(sorted(moves, key=key))
+
 
 def make_operations(
-    perspective: Side, *, evaluation: str = "material"
+    perspective: Side, *, evaluation: str = "material", move_ordering: bool = False
 ) -> SearchOperations[Position, Move]:
     """開始側perspectiveに視点を固定した将棋用操作セットを返す。
 
@@ -38,6 +96,8 @@ def make_operations(
             "lv1"は駒位置テーブル等の手作り評価（Lv1評価。数値の出所は
             別プロジェクト shogi-ai-muse https://github.com/oki2a24/shogi-ai-muse
             の最弱レベル「Lv1」で、詳細はlv1_evaluationモジュールを参照）。
+        move_ordering: Trueなら合法手をorder_movesで並び替えて探索へ渡す。
+            既定Falseでは生成順のままで、既存方式の挙動を変えない。
 
     局面は引数として受け取り、元局面を変更しない。合法手生成と王手確認は
     既存規則へ委譲し、非終端の合法手を再利用する。履歴による終局は扱わない。
@@ -50,6 +110,8 @@ def make_operations(
 
     def inspect(position: Position) -> NodeInspection[Move]:
         moves = legal_moves(position)
+        if move_ordering:
+            moves = order_moves(position, moves)
         return _inspection(position, moves, perspective, evaluation)
 
     return SearchOperations(inspect, position_after_move, evaluate)
@@ -99,6 +161,7 @@ def make_controlled_operations(
     *,
     counters: SearchCounters | None = None,
     evaluation: str = "material",
+    move_ordering: bool = False,
 ) -> ControlledSearchOperations[Position, Move]:
     """開始側視点の将棋用制御付き操作セットを作る操作。
 
@@ -107,6 +170,8 @@ def make_controlled_operations(
         counters: 通常のinspect入口を数える任意データ。Noneなら記録しない。
         evaluation: 末端評価の種類。"material"（従来の駒得評価）または
             "lv1"（駒位置テーブル等の手作り評価。make_operations参照）。
+        move_ordering: Trueなら合法手をorder_movesで並び替えて探索へ渡す。
+            既定Falseでは生成順のままで、既存方式の挙動を変えない。
 
     戻り値:
         同じSearchControlで準備・合法手調査・遷移を行う操作セット。
@@ -143,7 +208,8 @@ def make_controlled_operations(
         )
         if not result.completed:
             return _interrupted(control)
-        return _inspection(position, result.moves, perspective, evaluation)
+        moves = order_moves(position, result.moves) if move_ordering else result.moves
+        return _inspection(position, moves, perspective, evaluation)
 
     def advance(
         position: Position, move: Move, control: SearchControl
