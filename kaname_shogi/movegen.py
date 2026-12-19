@@ -53,6 +53,10 @@ class MoveSelectionPolicy(Enum):
     # 並び替えだけを加えた方式。AlphaBeta4Lv1との差を測るため、
     # 深さと評価は揃える。
     FOUR_PLY_ALPHA_BETA_LV1_ORDERED = auto()
+    # 深さ上限4・Lv1手作り評価・手の並び替えのまま、ヌルムーブ剪定
+    # （パス剪定）だけを加えた方式。並び替え方式との差を測るため、
+    # 深さと評価と並び替えは揃える。
+    FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP = auto()
     MATERIAL_ROOK_MOBILITY = auto()
     MATERIAL_KING_SAFETY_MATERIAL_ONLY = auto()
     MATERIAL_KING_SAFETY = auto()

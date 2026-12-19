@@ -269,7 +269,7 @@ class OrderedPolicyTests(unittest.TestCase):
                 control,
             )
         make_operations.assert_called_once_with(
-            Side.SENTE, evaluation="lv1", move_ordering=True
+            Side.SENTE, evaluation="lv1", move_ordering=True, null_move_pruning=False
         )
         self.assertEqual(search_controlled.call_args.args[1], 4)
         self.assertIn(result.response.move, legal_moves(position))
@@ -294,7 +294,7 @@ class OrderedPolicyTests(unittest.TestCase):
                 random.Random(1),
             )
         make_operations.assert_called_once_with(
-            Side.SENTE, evaluation="lv1", move_ordering=True
+            Side.SENTE, evaluation="lv1", move_ordering=True, null_move_pruning=False
         )
         self.assertIn(move, legal_moves(position))
 
@@ -322,7 +322,7 @@ class OrderedPolicyTests(unittest.TestCase):
             line for line in outputs if line.startswith("option name Difficulty")
         )
         self.assertIn(
-            "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta2Lv1 "
+            "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta2Lv1 "
             "var AlphaBeta3Lv1",
             option_line,
         )

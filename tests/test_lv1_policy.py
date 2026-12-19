@@ -69,7 +69,7 @@ class Lv1PolicyTests(unittest.TestCase):
                 control,
             )
         make_operations.assert_called_once_with(
-            Side.SENTE, evaluation="lv1", move_ordering=False
+            Side.SENTE, evaluation="lv1", move_ordering=False, null_move_pruning=False
         )
         self.assertIn(result.response.move, legal_moves(position))
 

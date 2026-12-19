@@ -66,6 +66,9 @@ _MOVE_SELECTION_POLICY_NAMES = {
     MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED: (
         "探索手数：αβ最大4手＋Lv1手作り評価＋並び替え"
     ),
+    MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP: (
+        "探索手数：αβ最大4手＋Lv1手作り評価＋並び替え＋ヌルムーブ剪定"
+    ),
     MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE: (
         "一手評価：駒得＋狙われ駒の枚数（10M+U枚数）"
     ),
@@ -210,6 +213,7 @@ def choose_move_selection_policy(
         "13": MoveSelectionPolicy.TWO_PLY_ALPHA_BETA_LV1,
         "14": MoveSelectionPolicy.THREE_PLY_ALPHA_BETA_LV1,
         "15": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED,
+        "16": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP,
     }
     side_prefix = (
         "先手の" if side is Side.SENTE else "後手の" if side is Side.GOTE else ""

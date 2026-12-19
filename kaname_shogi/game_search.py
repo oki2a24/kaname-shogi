@@ -43,11 +43,20 @@ _LV1_DEPTHS = {
     movegen.MoveSelectionPolicy.THREE_PLY_ALPHA_BETA_LV1: 3,
     _LV1_POLICY: 4,
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED: 4,
+    movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP: 4,
 }
 # 手の並び替えを有効化する方式。深さ・評価はAlphaBeta4Lv1と揃え、
 # 並び替えだけの効果を分けて測れるようにする。
 _ORDERED_POLICIES = frozenset(
-    {movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED}
+    {
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED,
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP,
+    }
+)
+# ヌルムーブ剪定（パス剪定）を有効化する方式。深さ・評価・並び替えは
+# AlphaBeta4Lv1Orderedと揃え、剪定だけの効果を分けて測れるようにする。
+_NMP_POLICIES = frozenset(
+    {movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP}
 )
 _QUIESCENCE_DEPTHS = {
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2: 2,
@@ -113,6 +122,7 @@ def choose_move(
             position.side_to_move,
             evaluation="lv1",
             move_ordering=policy in _ORDERED_POLICIES,
+            null_move_pruning=policy in _NMP_POLICIES,
         )
     else:
         operations = shogi.make_operations(position.side_to_move)
@@ -159,6 +169,7 @@ def search_move_detailed(
                 position.side_to_move,
                 evaluation="lv1",
                 move_ordering=policy in _ORDERED_POLICIES,
+                null_move_pruning=policy in _NMP_POLICIES,
             )
         else:
             operations = shogi.make_controlled_operations(position.side_to_move)

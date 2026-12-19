@@ -34,6 +34,7 @@ def search[N, M](
         lambda current, control: operations.inspect(current),
         lambda current, move, control: AdvancedNode(operations.advance(current, move)),
         operations.evaluate,
+        null_move=operations.null_move,
     )
     result = _search(
         node, depth, adapted, None, pruning=pruning, preferred_move=preferred_move
@@ -91,6 +92,7 @@ def _search[N, M](
         upper: Score | None = None,
         *,
         root: bool = False,
+        allow_null: bool = True,
     ) -> tuple[Score, M | None] | SearchInterrupted | QuiescenceLimit:
         nonlocal visits
         visits += 1
@@ -130,6 +132,50 @@ def _search[N, M](
             if root and (stopped := interrupted()):
                 return stopped
             return score, None
+        # ヌルムーブ剪定（パス剪定）: 自分が1手パスして相手に手番を
+        # 渡しても、相手は境界を破れないほどこの局面が良いなら、
+        # 実際の手を全部読む前にこの枝を切る。条件は、根でないこと、
+        # 残り深さ3以上、静的評価が既に境界の外側にあること、
+        # 詰み評価（終端成分）が絡まないこと、直前がパスでないこと。
+        # パス後の探索は深さを通常より1手余分に減らす（削減量1）。
+        # 深さ上限4の本探索では削減量2にするとパス後の読みが静的評価
+        # だけに崩れるため、相手の応手1手を残せる削減量1を選ぶ。
+        # 王手されている局面でパスできない判断は操作側（null_moveが
+        # Noneを返す）に委ねる。
+        if (
+            pruning
+            and allow_null
+            and not root
+            and remaining >= 3
+            and operations.null_move is not None
+        ):
+            bound = upper if inspected.maximizing else lower
+            if bound is not None and bound[0] == 0:
+                static = operations.evaluate(current)
+                beyond = static >= bound if inspected.maximizing else static <= bound
+                if static[0] == 0 and beyond:
+                    null_node = operations.null_move(current)
+                    if null_node is not None:
+                        if inspected.maximizing:
+                            null_lower, null_upper = (0, bound[1] - 1), bound
+                        else:
+                            null_lower, null_upper = bound, (0, bound[1] + 1)
+                        null_child = visit(
+                            null_node,
+                            remaining - 2,
+                            null_lower,
+                            null_upper,
+                            allow_null=False,
+                        )
+                        if isinstance(null_child, (SearchInterrupted, QuiescenceLimit)):
+                            return null_child
+                        null_value, _ = null_child
+                        if (
+                            null_value >= bound
+                            if inspected.maximizing
+                            else null_value <= bound
+                        ):
+                            return bound, None
         best: Score | None = None
         selected: M | None = None
 

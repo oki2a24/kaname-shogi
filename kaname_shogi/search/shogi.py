@@ -85,8 +85,29 @@ def order_moves(position: Position, moves: tuple[Move, ...]) -> tuple[Move, ...]
     return tuple(sorted(moves, key=key))
 
 
+def _null_move_position(position: Position) -> Position | None:
+    """手番だけを相手へ渡した局面を返す。王手されていればNone。
+
+    ヌルムーブ剪定（パス剪定）の材料である。盤面と持ち駒は変えず、
+    手番だけを入れ替えた複製を返す。王手されている局面ではパスは
+    あり得ない（王手を回避しなければならない）ためNoneを返し、
+    探索側は剪定を行わない。元局面は変更しない。
+    """
+    if is_in_check(position.board, position.side_to_move):
+        return None
+    passed = position.copy()
+    passed.side_to_move = (
+        Side.GOTE if position.side_to_move is Side.SENTE else Side.SENTE
+    )
+    return passed
+
+
 def make_operations(
-    perspective: Side, *, evaluation: str = "material", move_ordering: bool = False
+    perspective: Side,
+    *,
+    evaluation: str = "material",
+    move_ordering: bool = False,
+    null_move_pruning: bool = False,
 ) -> SearchOperations[Position, Move]:
     """開始側perspectiveに視点を固定した将棋用操作セットを返す。
 
@@ -98,6 +119,8 @@ def make_operations(
             の最弱レベル「Lv1」で、詳細はlv1_evaluationモジュールを参照）。
         move_ordering: Trueなら合法手をorder_movesで並び替えて探索へ渡す。
             既定Falseでは生成順のままで、既存方式の挙動を変えない。
+        null_move_pruning: Trueならヌルムーブ剪定（パス剪定）を有効にする。
+            既定Falseでは既存方式の挙動を変えない。
 
     局面は引数として受け取り、元局面を変更しない。合法手生成と王手確認は
     既存規則へ委譲し、非終端の合法手を再利用する。履歴による終局は扱わない。
@@ -114,7 +137,12 @@ def make_operations(
             moves = order_moves(position, moves)
         return _inspection(position, moves, perspective, evaluation)
 
-    return SearchOperations(inspect, position_after_move, evaluate)
+    return SearchOperations(
+        inspect,
+        position_after_move,
+        evaluate,
+        null_move=_null_move_position if null_move_pruning else None,
+    )
 
 
 def _validate_evaluation(evaluation: str) -> str:
@@ -162,6 +190,7 @@ def make_controlled_operations(
     counters: SearchCounters | None = None,
     evaluation: str = "material",
     move_ordering: bool = False,
+    null_move_pruning: bool = False,
 ) -> ControlledSearchOperations[Position, Move]:
     """開始側視点の将棋用制御付き操作セットを作る操作。
 
@@ -172,6 +201,8 @@ def make_controlled_operations(
             "lv1"（駒位置テーブル等の手作り評価。make_operations参照）。
         move_ordering: Trueなら合法手をorder_movesで並び替えて探索へ渡す。
             既定Falseでは生成順のままで、既存方式の挙動を変えない。
+        null_move_pruning: Trueならヌルムーブ剪定（パス剪定）を有効にする。
+            既定Falseでは既存方式の挙動を変えない。
 
     戻り値:
         同じSearchControlで準備・合法手調査・遷移を行う操作セット。
@@ -227,6 +258,7 @@ def make_controlled_operations(
         inspect,
         advance,
         lambda position: _evaluate(position, perspective, evaluation),
+        null_move=_null_move_position if null_move_pruning else None,
     )
 
 
