@@ -10,7 +10,7 @@ SPRT証拠ライン確認、上限到達時の55%基準）は、手の並び替�
 
 選別20局（得点率35%以下で停止）を通れば、本判定を最大200局、
 20局ごとのバッチでSPRT証拠ラインを確認しながら実行する。
-結果は data/null-move-pruning/ へ逐次保存し、再実行で再開できる。
+結果は data/null-move-pruning-relaxed/ へ逐次保存し、再実行で再開できる。
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from kaname_shogi.lv1_verification import run_card, score_rate
 from kaname_shogi.movegen import MoveSelectionPolicy as Policy
 
-OUTPUT_DIR = Path("data/null-move-pruning")
+OUTPUT_DIR = Path("data/null-move-pruning-relaxed")
 CANDIDATE = Policy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP
 OPPONENT = Policy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED
 SCREENING_PAIRS = 10
@@ -39,7 +39,7 @@ def _write_state(summaries: list[dict[str, object]], status: str) -> None:
     """進捗状態をJSONへ保存する操作（中断再開と進捗確認用）。
 
     引数: summariesは完了した段階の要約一覧、statusは現在の段階名。
-    副作用: data/null-move-pruning/state.json を上書きする。
+    副作用: data/null-move-pruning-relaxed/state.json を上書きする。
     """
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     state = {
@@ -56,7 +56,7 @@ def main() -> int:
     """選別から本判定までを実行し、要約を表示する操作。
 
     戻り値: 選別で停止したら2、それ以外は0。
-    副作用: 対局を実行し、結果を data/null-move-pruning/ へ保存する。
+    副作用: 対局を実行し、結果を data/null-move-pruning-relaxed/ へ保存する。
     前提: 持ち時間1分＋秒読み10秒、先後交換、共通8手ランダム序盤は
     run_card の既定条件であり、本スクリプトでは変更しない。
     """

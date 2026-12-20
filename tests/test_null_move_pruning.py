@@ -69,6 +69,17 @@ class NullMovePruningCoreTests(unittest.TestCase):
         self.assertEqual(with_null.move, "to_c")
         self.assertLess(with_null.visited_nodes, without.visited_nodes)
 
+    def test_null_move_prunes_at_remaining_depth_two(self):
+        """残り深さ2でも剪定が発動する（深さ3の反復で効く）。
+
+        why: 残り深さ3以上では、完了する深さ3の反復で剪定が
+        一度も効かず、利益が出ない誤りを検出するため。
+        """
+        with_null = alpha_beta.search("A", 3, _synthetic_operations(True))
+        without = alpha_beta.search("A", 3, _synthetic_operations(False))
+        self.assertEqual(with_null.move, "to_c")
+        self.assertLess(with_null.visited_nodes, without.visited_nodes)
+
     def test_no_pruning_when_pass_recovers(self):
         """パス後に境界を破れるなら剪定せず実手を読む。
 
