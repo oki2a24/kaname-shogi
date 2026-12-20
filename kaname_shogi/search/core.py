@@ -135,7 +135,10 @@ def _search[N, M](
         # ヌルムーブ剪定（パス剪定）: 自分が1手パスして相手に手番を
         # 渡しても、相手は境界を破れないほどこの局面が良いなら、
         # 実際の手を全部読む前にこの枝を切る。条件は、根でないこと、
-        # 残り深さ2以上、静的評価が既に境界の外側にあること、
+        # 残り深さ2以上、静的評価が既に境界の外側にあること
+        # （残り深さ2ではパス後の確認が静的評価だけになるため、
+        # 境界を300以上越えていること。事前診断で誤切断が
+        # 差300未満に集中したため）、
         # 詰み評価（終端成分）が絡まないこと、直前がパスでないこと。
         # パス後の探索は深さを通常より1手余分に減らす（削減量1）。
         # 深さ上限4の本探索では削減量2にするとパス後の読みが静的評価
@@ -152,7 +155,12 @@ def _search[N, M](
             bound = upper if inspected.maximizing else lower
             if bound is not None and bound[0] == 0:
                 static = operations.evaluate(current)
-                beyond = static >= bound if inspected.maximizing else static <= bound
+                margin = 300 if remaining == 2 else 0
+                beyond = (
+                    static[1] >= bound[1] + margin
+                    if inspected.maximizing
+                    else static[1] <= bound[1] - margin
+                )
                 if static[0] == 0 and beyond:
                     null_node = operations.null_move(current)
                     if null_node is not None:

@@ -14,10 +14,10 @@ from kaname_shogi.sfen import parse_sfen
 from kaname_shogi.time_management import TimeManagementConfig
 
 
-def _synthetic_operations(null_move=True):
+def _synthetic_operations(null_move=True, static_b=-400):
     """根A（最大）→B（最小、静的評価が境界以下）→葉、の人工木。
 
-    Bの静的評価は-100で、根の先行候補が作る下限0以下にある。
+    Bの静的評価は既定-400で、根の先行候補が作る下限0を300以上下回る。
     パス後の局面B'（最大）の手は評価-50の葉だけなので、
     パスしても境界を破れず、Bは剪定されるはずである。
     """
@@ -37,7 +37,7 @@ def _synthetic_operations(null_move=True):
         ("B", "b3"): "leaf_b",
         ("B'", "p1"): "leaf_p",
     }
-    evaluations = {"A": (0, 0), "B": (0, -100), "B'": (0, -100)}
+    evaluations = {"A": (0, 0), "B": (0, static_b), "B'": (0, static_b)}
 
     def inspect(node):
         moves, maximizing, terminal = tree[node]
@@ -77,6 +77,41 @@ class NullMovePruningCoreTests(unittest.TestCase):
         """
         with_null = alpha_beta.search("A", 3, _synthetic_operations(True))
         without = alpha_beta.search("A", 3, _synthetic_operations(False))
+        self.assertEqual(with_null.move, "to_c")
+        self.assertLess(with_null.visited_nodes, without.visited_nodes)
+
+    def test_no_pruning_within_margin_at_remaining_depth_two(self):
+        """残り深さ2では境界との差が300未満なら切断しない。
+
+        why: パス後の確認が静的評価だけになる残り深さ2で、
+        境界付近の誤切断が根の手を歪める誤りを検出するため。
+        """
+        result = alpha_beta.search("A", 3, _synthetic_operations(True, static_b=-100))
+        self.assertEqual(result.move, "to_b")
+
+    def test_pruning_at_exactly_margin_300(self):
+        """残り深さ2でも境界との差がちょうど300なら切断する。
+
+        why: マージンの境界条件がずれ、宣言した300ちょうどを
+        含まない誤りを検出するため。
+        """
+        with_null = alpha_beta.search(
+            "A", 3, _synthetic_operations(True, static_b=-300)
+        )
+        without = alpha_beta.search("A", 3, _synthetic_operations(False, static_b=-300))
+        self.assertEqual(with_null.move, "to_c")
+        self.assertLess(with_null.visited_nodes, without.visited_nodes)
+
+    def test_no_margin_at_remaining_depth_three(self):
+        """残り深さ3以上ではマージンなしで従来どおり切断する。
+
+        why: マージンを全深さに付けると、パス後の応手確認が
+        成立する深さまで節約を失う誤りを検出するため。
+        """
+        with_null = alpha_beta.search(
+            "A", 4, _synthetic_operations(True, static_b=-100)
+        )
+        without = alpha_beta.search("A", 4, _synthetic_operations(False, static_b=-100))
         self.assertEqual(with_null.move, "to_c")
         self.assertLess(with_null.visited_nodes, without.visited_nodes)
 
