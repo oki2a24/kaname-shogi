@@ -13,6 +13,7 @@
 - 期限付きの保全整理を再開する：[再開案内](resume.md)でAsia/Tokyoの現在日付と次の判定日を確認し、[整理の再開条件・検証手順](handover-residual-artifact-cleanup.md)に従う
 - 文書整理・保守を行う：[文書更新ガイド](documentation-guide.md)と[文書整理スキル](../.agents/skills/documentation-maintenance/SKILL.md)
 - 現在の確定仕様を調べる：下のテーマ別索引から対応する知識メモ
+- 学習完了した教科書を見直す：[教科書（HTML、デモ付き）](textbook/README.md)（第1冊・第2冊）
 - 判断理由や学習の経緯を調べる：対応する学習記録
 - 実装する：承認済みの設計仕様、実装計画、関連コード、関連テスト
 

@@ -1,0 +1,1544 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>要将棋</title>
+<style>
+:root{
+  --bg:#f4f1ea; --panel:#fffdf8; --panel2:#efe8da; --ink:#23201a; --sub:#6b6455;
+  --line:#ddd3bf; --wood:#b98a4e; --wood-d:#8a6234; --indigo:#2e4057; --indigo-soft:#e3e9f0;
+  --good:#2f7d4f; --good-soft:#e2f0e6; --warn:#a85b1e; --warn-soft:#f7ead9;
+  --q-bg:#eef2f7; --radius:14px;
+  --verm:#c2402a; --verm-soft:#f6ddd5;
+  --code-bg:#26241f; --code-ink:#ece5d3; --gold:#d9ae55;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#171512; --panel:#211e19; --panel2:#2a261f; --ink:#ece5d8; --sub:#a89d8a;
+    --line:#3d372c; --wood:#c99a5f; --wood-d:#e0b57e; --indigo:#9db8d4; --indigo-soft:#26313f;
+    --good:#7cc79a; --good-soft:#1e3327; --warn:#e0a56a; --warn-soft:#3a2c1c;
+    --q-bg:#232c38;
+    --verm:#f08a72; --verm-soft:#5a2f26;
+    --code-bg:#101116; --code-ink:#e6dfca;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",sans-serif;
+  line-height:1.85;font-size:16px;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+h1,h2,h3,.serif{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;line-height:1.45}
+a{color:var(--indigo)}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 72px}
+
+/* nav */
+nav{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .inner{max-width:1080px;margin:0 auto;padding:10px 20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+nav .brand{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:18px;margin-right:auto;letter-spacing:.08em}
+nav .brand span{color:var(--wood-d)}
+.tab{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;
+  padding:8px 18px;min-height:40px;font-size:14.5px}
+.tab[aria-current="page"]{background:var(--indigo);border-color:var(--indigo);color:#fff}
+@media (prefers-color-scheme: dark){.tab[aria-current="page"]{color:#141a22;font-weight:700}}
+
+/* index hero */
+.hero{padding:44px 0 8px;display:grid;grid-template-columns:1fr 300px;gap:36px;align-items:center}
+.hero h1{font-size:clamp(28px,5vw,42px);margin:0 0 14px}
+.hero p{margin:0 0 12px;color:var(--ink)}
+.hero .lede{font-size:17.5px}
+.board{aspect-ratio:1;background:linear-gradient(145deg,#d9b078,#c69a5c);border-radius:8px;
+  padding:14px;box-shadow:0 10px 30px rgba(90,60,20,.25);position:relative}
+.board .grid{width:100%;height:100%;border:2px solid #6e4f27;position:relative;
+  background:
+   repeating-linear-gradient(to right,transparent 0 calc(100%/9 - 1px),#6e4f27 calc(100%/9 - 1px) calc(100%/9)),
+   repeating-linear-gradient(to bottom,transparent 0 calc(100%/9 - 1px),#6e4f27 calc(100%/9 - 1px) calc(100%/9));}
+.piece{position:absolute;width:10.2%;height:10.6%;transform:translate(-50%,-50%);
+  background:linear-gradient(160deg,#f3dfae,#e3c07e);clip-path:polygon(50% 0,92% 18%,100% 100%,0 100%,8% 18%);
+  display:flex;align-items:center;justify-content:center;color:#3a2a12;padding-top:3%;
+  font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:clamp(13px,2.4vw,19px);line-height:1}
+.piece.opp{transform:translate(-50%,-50%) rotate(180deg)}
+.board figcaption{position:absolute;left:0;right:0;bottom:-30px;text-align:center;color:var(--sub);font-size:13px}
+figure.board{margin:0 0 34px}
+
+section{margin-top:44px}
+h2.sec{font-size:24px;margin:0 0 6px;padding-bottom:8px;border-bottom:2px solid var(--wood)}
+.sec-note{color:var(--sub);margin:8px 0 18px;font-size:14.5px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px}
+.card h3{margin:0 0 8px;font-size:18px}
+.card p{margin:0 0 10px}.card p:last-child{margin-bottom:0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.principle{display:flex;gap:14px;align-items:flex-start}
+.principle .mark{flex:none;width:38px;height:38px;border-radius:50%;background:var(--indigo-soft);
+  display:flex;align-items:center;justify-content:center;font-family:"Hiragino Mincho ProN",serif;font-weight:700;color:var(--indigo)}
+
+/* status */
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;line-height:1.7}
+.badge.done{background:var(--good-soft);color:var(--good)}
+.badge.next{background:var(--indigo-soft);color:var(--indigo)}
+.badge.hold{background:var(--warn-soft);color:var(--warn)}
+.verdict{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
+.verdict .big{font-size:30px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
+.verdict .big.method{font-size:19px;line-height:1.4;overflow-wrap:anywhere;margin:4px 0 8px}
+.verdict .lbl{color:var(--sub);font-size:13.5px}
+.subhead{font-size:19px;margin:30px 0 2px}
+
+/* page list */
+.pagelist{display:grid;gap:14px}
+.pageitem{display:flex;gap:20px;align-items:center;background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);padding:22px 24px;text-decoration:none;color:var(--ink)}
+.pageitem:hover{border-color:var(--wood)}
+.pageitem .no{flex:none;font-family:"Hiragino Mincho ProN",serif;font-size:15px;color:var(--wood-d);
+  border:1.5px solid var(--wood);border-radius:8px;padding:8px 10px;text-align:center;line-height:1.4;min-width:64px}
+.pageitem h3{margin:0 0 4px;font-size:20px}
+.pageitem p{margin:0;color:var(--sub);font-size:14.5px}
+.pageitem .arrow{margin-left:auto;font-size:22px;color:var(--wood-d);flex:none}
+.pageitem.external{border-style:dashed;background:var(--q-bg)}
+.pageitem.external .no{color:var(--indigo);border-color:var(--indigo)}
+.pageitem.external .arrow{color:var(--indigo)}
+.pageitem .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;line-height:1.7}
+.tag.local{background:var(--panel2);color:var(--sub)}
+.tag.ext{background:var(--indigo-soft);color:var(--indigo)}
+.tag.save{background:var(--good-soft);color:var(--good)}
+.tag.nosave{background:var(--panel2);color:var(--sub)}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-flex;align-items:center;min-height:40px;border:1px solid var(--line);
+  background:var(--panel);border-radius:999px;padding:6px 16px;text-decoration:none;font-size:14.5px}
+.add-steps{margin:0;padding-left:1.6em}
+.add-steps>li{margin-bottom:16px}
+.add-steps>li:last-child{margin-bottom:0}
+.add-steps strong{display:block;font-size:16.5px}
+.add-steps p{margin:2px 0 0}
+.add-steps .flow{margin:10px 0 2px}
+
+/* textbook */
+.book{padding-top:36px}
+.book.toc-open{display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;align-items:start}
+.toc{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin-bottom:28px}
+.book.toc-open .toc{position:sticky;top:76px;padding:18px 20px;margin-bottom:0}
+.toc-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;background:none;border:none;
+  color:var(--ink);font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:15px;letter-spacing:.06em;text-align:left;padding:4px 6px}
+.toc-toggle .chev{margin-left:auto;color:var(--wood-d);transition:transform .2s}
+.toc-toggle[aria-expanded="true"] .chev{transform:rotate(180deg)}
+@media (prefers-reduced-motion: reduce){.toc-toggle .chev{transition:none}}
+.toc ol{margin:6px 0 4px;padding-left:1.3em;font-size:14.5px;line-height:2}
+.toc a{text-decoration:none}
+.toc a:hover{text-decoration:underline}
+.chapter{scroll-margin-top:84px;margin-bottom:56px}
+.chapter>h2{font-size:26px;margin:0 0 4px}
+.chapter .ch-no{color:var(--wood-d);font-size:14px;letter-spacing:.14em;font-weight:700}
+.chapter h3{font-size:19px;margin:28px 0 6px}
+.chapter p{margin:0 0 14px}
+.chapter ul,.chapter ol{margin:0 0 14px;padding-left:1.5em}
+.chapter li{margin-bottom:6px}
+.term{font-weight:700}
+.note{background:var(--panel2);border-radius:10px;padding:16px 20px;margin:18px 0;font-size:15px}
+.note p{margin:0 0 8px}.note p:last-child{margin:0}
+table{width:100%;border-collapse:collapse;margin:16px 0 22px;font-size:15px;background:var(--panel);
+  border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--panel2);font-size:13.5px;letter-spacing:.04em}
+tr:last-child td{border-bottom:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar-row{display:grid;grid-template-columns:190px 1fr 76px;gap:12px;align-items:center;margin:10px 0;font-size:14.5px}
+.bar-track{height:18px;background:var(--panel2);border-radius:5px;position:relative;overflow:hidden}
+.bar-fill{position:absolute;inset:0 auto 0 0;background:var(--wood);border-radius:5px}
+.bar-fill.indigo{background:var(--indigo)}
+.bar-fill.good{background:var(--good)}
+.bar-val{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.bar-lbl{line-height:1.5}
+.qbox{background:var(--q-bg);border-radius:var(--radius);padding:20px 24px;margin-top:30px}
+.qbox h3{margin:0 0 10px;font-size:17px;color:var(--indigo)}
+.qbox ol{margin:0;padding-left:1.5em}
+.qbox li{margin-bottom:8px}
+.qbox .how{color:var(--sub);font-size:13.5px;margin:12px 0 0}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0;font-size:14.5px}
+.flow .step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;line-height:1.55}
+.flow .step b{display:block}
+.flow .arr{color:var(--wood-d);font-weight:700}
+.backlink{display:inline-flex;align-items:center;min-height:40px;margin-top:8px}
+footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);color:var(--sub);font-size:13.5px}
+[hidden]{display:none!important}
+
+@media (max-width:820px){
+  .hero{grid-template-columns:1fr;gap:20px;padding-top:30px}
+  .board{max-width:320px;margin:0 auto 34px;width:100%}
+  .cols,.verdict{grid-template-columns:1fr}
+  .book.toc-open{grid-template-columns:1fr;gap:20px}
+  .book.toc-open .toc{position:static;margin-bottom:8px}
+  .bar-row{grid-template-columns:118px 1fr 64px;gap:8px;font-size:13.5px}
+  .pageitem{gap:14px;padding:18px}
+  th,td{padding:8px 10px}
+}
+
+/* ---- book 2 (手の並び替え) additions ---- */
+code,.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.92em}
+.chapter code{overflow-wrap:anywhere}
+.chapter .ch-no .badge{letter-spacing:0;margin-left:8px;vertical-align:2px}
+.flow .step.new{border-color:var(--verm);background:var(--verm-soft)}
+.answered{background:var(--good-soft);border-radius:10px;padding:16px 20px;margin:18px 0;font-size:15px}
+.answered p{margin:0 0 8px}.answered p:last-child{margin:0}
+.answered .who{font-weight:700;color:var(--good)}
+.steps-guide{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.steps-guide .n{font-family:"Hiragino Mincho ProN",serif;color:var(--wood-d);font-weight:700;font-size:15px}
+.progress-row{display:flex;align-items:center;gap:12px;margin-top:14px}
+.progress-track{flex:1;height:10px;border-radius:999px;background:var(--panel2);overflow:hidden}
+.progress-fill{height:100%;border-radius:999px;background:var(--good)}
+.progress-count{font-size:14px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+.progress-note{color:var(--sub);font-size:14.5px;margin:10px 0 0}
+
+/* stepper (code animation) */
+.stage{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:16px;margin:20px 0}
+.stage-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;margin-bottom:6px}
+.stage-head h3{margin:0;font-size:18px}
+.stage-head .src{color:var(--sub);font-size:13px}
+.stage-stack{display:grid;gap:14px;margin-top:12px}
+.stage-stack>*{min-width:0}
+.panel-label{font-size:13px;font-weight:700;color:var(--sub);letter-spacing:.06em;margin:0 0 8px}
+.movelist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.movecard{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;border:1px solid var(--line);border-radius:10px;
+  padding:7px 10px;background:var(--bg);line-height:1.45;transition:opacity .3s,border-color .3s}
+@media (prefers-reduced-motion: reduce){.movecard{transition:none}}
+.movecard .rank{flex:none;width:22px;height:22px;border-radius:50%;background:var(--panel2);color:var(--sub);
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.movecard .mv{font-weight:700;font-size:14.5px;min-width:0}
+.movecard .desc{flex-basis:100%;font-size:11.5px;color:var(--sub);font-weight:400;line-height:1.4}
+.movecard .keybadge{margin-left:auto;flex:none;font-family:ui-monospace,monospace;font-size:12px;font-weight:700;
+  background:var(--indigo-soft);color:var(--indigo);border-radius:7px;padding:1px 6px;white-space:nowrap}
+.movecard.current{border-color:var(--verm);box-shadow:0 0 0 2px var(--verm-soft)}
+.movecard.current .rank{background:var(--verm);color:#fff}
+.movecard.done{opacity:.78}
+.movecard.final .rank{background:var(--indigo);color:#fff}
+@media (prefers-color-scheme:dark){.movecard.final .rank{color:#141a22}}
+.codeview{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:12px 0;
+  font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px;line-height:1.6;overflow-x:auto}
+.codeline{display:grid;grid-template-columns:3em minmax(0,1fr);padding:0 12px 0 0;opacity:.6;white-space:pre-wrap;word-break:break-word}
+.codeline .ln{color:#9a927c;text-align:right;padding-right:10px;user-select:none}
+.codeline.now{opacity:1;background:rgba(217,174,85,.30);color:#fff8e6;font-weight:700;box-shadow:inset 3px 0 0 var(--gold)}
+.codeline.now .ln{color:#ffd97a}
+.vars{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;align-content:flex-start}
+.vars .vempty{color:var(--sub);font-size:13.5px}
+.varchip{font-family:ui-monospace,monospace;font-size:13px;background:var(--panel2);
+  border:1px solid var(--line);border-radius:8px;padding:2px 9px;line-height:1.6;white-space:nowrap}
+.varchip b{color:var(--indigo)}
+.varchip.changed{background:#f3dfae;border-color:var(--gold);color:#4a3505;font-weight:700}
+@media (prefers-color-scheme:dark){.varchip.changed{background:#5a4718;color:#ffe9b0}}
+/* Floating dock: variables + explanation + playback controls stay pinned
+   to the bottom of the screen while the stepper is in view. Plain
+   position:sticky;bottom only sticks while the stage is taller than the
+   viewport (the dock's natural place below the fold); once the wide,
+   TOC-folded layout lets the stage fit on screen, sticky never engages
+   and the controls scroll away with the page. So JS promotes the dock to
+   position:fixed (.floating) whenever its stage is in view, leaving a
+   placeholder behind so the layout does not jump. Sticky remains as the
+   no-JS fallback. */
+.stepper-dock{position:sticky;z-index:5;margin-top:12px;
+  bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:10px 12px 12px;box-shadow:0 8px 24px rgba(60,45,20,.18)}
+.stepper-dock.floating{position:fixed;z-index:20;margin-top:0;
+  transition:opacity .18s ease,transform .18s ease,visibility 0s}
+/* Stage scrolled past but its natural dock spot is still on screen:
+   fade the fixed dock out instead of letting it jump back up there. */
+.stepper-dock.floating.parked{opacity:0;transform:translateY(10px);
+  visibility:hidden;pointer-events:none;
+  transition:opacity .18s ease,transform .18s ease,visibility 0s linear .18s}
+@media (prefers-reduced-motion: reduce){
+  .stepper-dock.floating,.stepper-dock.floating.parked{transition:none}
+}
+.dock-placeholder{display:none;margin-top:12px}
+.dock-placeholder.on{display:block}
+@media print{
+  .stepper-dock.floating{position:static;width:auto!important;opacity:1;
+    transform:none;visibility:visible}
+  .dock-placeholder{display:none!important}
+}
+.dock-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:13px;font-weight:700;color:var(--sub);letter-spacing:.06em;margin-bottom:8px}
+.dock-toggle{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);
+  border-radius:999px;padding:2px 12px;font-size:13px;min-height:32px;white-space:nowrap}
+.dock-toggle:hover{border-color:var(--wood)}
+.codenote{margin:8px 0 0;font-size:15px;line-height:1.65;background:var(--bg);
+  border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:3.3em}
+.codenote b{color:var(--verm)}
+.playback{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.playback button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:7px 16px;font-size:14.5px;min-height:40px}
+.playback button.primary{background:var(--indigo);border-color:var(--indigo);color:#fff;font-weight:700}
+@media (prefers-color-scheme:dark){.playback button.primary{color:#141a22}}
+.playback button:disabled{opacity:.45;cursor:default}
+.playback input[type=range]{flex:1 1 140px;min-width:0;accent-color:var(--indigo);height:40px}
+.playback .progress{color:var(--sub);font-size:13.5px;font-family:ui-monospace,monospace;white-space:nowrap}
+.mode-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.mode-tabs button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 16px;font-size:14.5px;min-height:40px}
+.mode-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+
+/* alpha-beta tree */
+.tree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.treegroup{border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--bg);min-width:0}
+.treegroup.current{border-color:var(--verm);box-shadow:0 0 0 2px var(--verm-soft)}
+.treegroup .ghead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;line-height:1.5}
+.treegroup .gname{font-weight:700}
+.treegroup .gorder{font-size:12.5px;color:var(--sub)}
+.treegroup .gresult{margin-left:auto;font-family:ui-monospace,monospace;font-weight:700;font-size:14px}
+.leaves{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.leaf{flex:1 1 0;min-width:0;text-align:center;border:1.5px solid var(--line);border-radius:10px;padding:6px 2px;
+  font-family:ui-monospace,monospace;font-size:16px;font-weight:700;background:var(--panel);line-height:1.35}
+.leaf small{display:block;font-size:11px;color:var(--sub);font-family:inherit;font-weight:400}
+.leaf.current{border-color:var(--verm);background:var(--verm-soft)}
+.leaf.visited{border-color:var(--indigo);background:var(--indigo-soft)}
+.leaf.skipped{opacity:.45;text-decoration:line-through}
+.counters{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+
+@media (max-width:820px){
+  .steps-guide{grid-template-columns:1fr}
+  .movelist{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tree{grid-template-columns:1fr}
+  .stepper-dock{bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding:8px 10px 10px}
+  .stepper-dock .playback{gap:6px}
+  .stepper-dock .playback button{padding:7px 6px;font-size:13.5px}
+  .codenote{font-size:14.5px;min-height:0}
+}
+</style>
+</head>
+<body>
+<nav>
+  <div class="inner">
+    <div class="brand">要<span>将棋</span></div>
+    <button class="tab" id="tab-index" type="button">インデックス</button>
+    <button class="tab" id="tab-book" type="button">第1冊「レベル1の移植」</button>
+    <button class="tab" id="tab-book2" type="button">第2冊「手の並び替え」</button>
+  </div>
+</nav>
+
+<!-- ============ INDEX ============ -->
+<main class="wrap" id="view-index">
+  <div class="hero">
+    <div>
+      <h1>要と対局して、<br>成長を共有するための将棋</h1>
+      <p class="lede">kaname-shogi（要将棋）は、息子の要と将棋を指すための学習プロジェクトです。ルールを一歩ずつ実装しながら、要にとってちょうどよい対局相手になることを目指しています。強さそのものより、対局の楽しさと、親子で成長を共有できることが軸です。</p>
+      <p>このページはその目次です。進捗の現在地と、学習用の教科書ページへの入り口をここにまとめます。</p>
+    </div>
+    <figure class="board" aria-label="将棋盤の模式図">
+      <div class="grid">
+        <div class="piece opp" style="left:50%;top:16.6%">王</div>
+        <div class="piece opp" style="left:27.7%;top:16.6%">金</div>
+        <div class="piece opp" style="left:72.2%;top:16.6%">金</div>
+        <div class="piece opp" style="left:50%;top:38.8%">歩</div>
+        <div class="piece" style="left:50%;top:61.1%">歩</div>
+        <div class="piece" style="left:27.7%;top:83.3%">金</div>
+        <div class="piece" style="left:72.2%;top:83.3%">金</div>
+        <div class="piece" style="left:50%;top:83.3%">玉</div>
+      </div>
+      <figcaption>盤面は模式図です</figcaption>
+    </figure>
+  </div>
+
+  <section aria-labelledby="purpose-h">
+    <h2 class="sec" id="purpose-h">プロジェクトの目的と進め方</h2>
+    <p class="sec-note">2026年12月13日の方向性見直しで合意した軸です。</p>
+    <div class="cols">
+      <div class="card principle">
+        <div class="mark">一</div>
+        <div>
+          <h3>目的は、要と対局して成長を共有すること</h3>
+          <p>最優先は、要が対局できる相手として完成度と強さ調整を整えることです。手法の理解や検証の規模は、そのための手段であって目的ではありません。エンジンの性能改善がテーマから逸れないよう、常にこの軸に戻って判断します。</p>
+        </div>
+      </div>
+      <div class="card principle">
+        <div class="mark">二</div>
+        <div>
+          <h3>Authorは本人、コードはMuse、理解は本人</h3>
+          <p>設計の著者（Author）は本人です。コードを書くのはMuseですが、内容を理解するのは本人という分担を守ります。そのため、まとまった単位で作ってから理解を深める進め方を取りつつ、学習量が一度に押し寄せないよう、キリの良い区切りで止めて教科書と理解確認を挟みます。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="now-h">
+    <h2 class="sec" id="now-h">現在地：手の並び替えラウンド終了</h2>
+    <p class="sec-note">更新日：2026年12月19日。Lv1移植の詳細な記録は教科書第1冊「レベル1の移植」に一本化し、ここには直近ラウンドの結論と現在の状態だけを置きます。</p>
+
+    <div class="verdict" style="margin-top:0">
+      <div class="card">
+        <div class="lbl">直近ラウンド（手の並び替え）の結論</div>
+        <div class="big">採用・main統合</div>
+        <p>AlphaBeta4Lv1Orderedを採用してmainへ統合し、理解確認の全章完了と要との対局確認を記録して、ラウンドは終了しました。<span class="badge done">ラウンド終了</span></p>
+      </div>
+      <div class="card">
+        <div class="lbl">現在の最強方式</div>
+        <div class="big method">AlphaBeta4Lv1Ordered</div>
+        <p>ShogiHomeの初期選択は2番目のAlphaBeta4Lv1です。最強方式で対局するには手動で選びます。</p>
+      </div>
+      <div class="card">
+        <div class="lbl">次段階</div>
+        <div class="big">未決定</div>
+        <p>深さ上限5〜6を測るか、Lv2〜Lv5の技法へ進むかは未決定です。要の反応を踏まえて判断します。<span class="badge next">未決定</span></p>
+      </div>
+    </div>
+
+    <h3 class="subhead">成功定義の最終状態</h3>
+    <div class="verdict">
+      <div class="card">
+        <div class="lbl">成功定義 (a) 測定で採用基準を満たす</div>
+        <div class="big">達成</div>
+        <p>固定局面測定と対局測定で採用基準を満たし、AlphaBeta4Lv1Orderedを採用しました。<span class="badge done">達成</span></p>
+      </div>
+      <div class="card">
+        <div class="lbl">成功定義 (b) 要が強さ・自然さを感じる</div>
+        <div class="big">未達成</div>
+        <p>要が先手でAlphaBeta4Lv1Orderedと対局し、55手で勝ちました（エンジン投了）。要の評価は「弱い・不自然」で、最初は自然だったものの10手目あたりから不自然さを感じたとのことです。<span class="badge hold">未達成</span></p>
+      </div>
+      <div class="card">
+        <div class="lbl">成功定義 (c) 理解確認が通る</div>
+        <div class="big">達成</div>
+        <p>教科書 第2冊「手の並び替え」の理解確認は全章完了しました。<span class="badge done">達成</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="pages-h">
+    <h2 class="sec" id="pages-h">教科書</h2>
+    <p class="sec-note">開発の区切りごとに1冊ずつ増やします。第1冊・第2冊ともこのスペースの中で開きます。</p>
+    <div class="pagelist">
+      <a class="pageitem" href="#lv1">
+        <div class="no">第1冊</div>
+        <div>
+          <h3>「レベル1の移植」</h3>
+          <p>Lv1評価の6部品と641値の出所、CLI/USI接続、深さによる強さ調整、そして選別敗北から本判定33勝7敗までの検証の全記録。Lv1移植の記録はこの冊に一本化しています。理解確認は全章完了しています。</p>
+          <div class="meta"><span class="tag local">このスペース内で開く</span><span class="tag save">理解確認 6/6 完了</span></div>
+        </div>
+        <div class="arrow" aria-hidden="true">→</div>
+      </a>
+      <a class="pageitem" href="#b2">
+        <div class="no">第2冊</div>
+        <div>
+          <h3>「手の並び替え」</h3>
+          <p>題材は手の並び替え（AlphaBeta4Lv1Ordered）で、実コード order_moves のステップ実行とαβ枝刈りの対比デモを含みます。理解確認は全章完了しています。</p>
+          <div class="meta"><span class="tag local">このスペース内で開く</span><span class="tag save">理解確認 7/7 完了</span></div>
+        </div>
+        <div class="arrow" aria-hidden="true">→</div>
+      </a>
+    </div>
+  </section>
+
+  <section aria-labelledby="add-h">
+    <h2 class="sec" id="add-h">教科書の追加方法</h2>
+    <p class="sec-note">教科書の掲載はこの形で統一します。次回以降の理解確認は別スペースを作らず、この教科書に新しい冊として追加し、追加のたびに以下の手順で体裁を揃えます。</p>
+    <div class="card">
+      <ol class="add-steps">
+        <li>
+          <strong>新しい開発テーマごとに第N冊として追加する</strong>
+          <p>まとまった開発テーマが1つ終わるごとに、第3冊、第4冊……と通し番号で1冊追加し、副題はテーマ名にします。インデックスの「教科書」一覧にカードを、画面上部にタブを追加して、このスペースの中で開けるようにします。既存の冊の本文は改変しません。</p>
+        </li>
+        <li>
+          <strong>冊の構成を揃える</strong>
+          <p>章立ては次の流れを基本とし、テーマに応じて章数は調整します。</p>
+          <div class="flow">
+            <span class="step"><b>全体像</b>何を変えたか</span><span class="arr" aria-hidden="true">→</span>
+            <span class="step"><b>コードを1行ずつ</b>実コードで追う</span><span class="arr" aria-hidden="true">→</span>
+            <span class="step"><b>測定</b>固定局面と対局</span><span class="arr" aria-hidden="true">→</span>
+            <span class="step"><b>限界・次回</b>粗さと残る課題</span><span class="arr" aria-hidden="true">→</span>
+            <span class="step"><b>総合</b>全体像に対する確認</span>
+          </div>
+        </li>
+        <li>
+          <strong>各章末と総合に理解確認の問いを置く</strong>
+          <p>回答はチャットで1問ずつ受けます。前章の前提を使う問題には、手がかりとして「第○章の○○を思い出して」のように前提の章を明記し、どの知識を使う問題か分かるようにします。</p>
+        </li>
+        <li>
+          <strong>コードデモはフローティングドック形式にする</strong>
+          <p>ステップ実行デモでは、変数・解説・再生／戻る／進む／スライダーを1つのドックにまとめ、デモを表示している間は画面下端に貼り付いてついてくる形にします。コードと手の列はドックの上に広く表示し、操作のためにスクロールで往復しなくて済むようにします。</p>
+        </li>
+        <li>
+          <strong>目次は折りたたみ既定にする</strong>
+          <p>冊の目次は閉じた状態で開き、本文を全幅で読めるようにします。目次は必要なときだけ開き、コードの行が折り返されない幅を確保します。</p>
+        </li>
+        <li>
+          <strong>完了したら完了バッジと進捗表示を静的に更新する</strong>
+          <p>このスペースは進捗を保存しないため、理解確認が終わった章には完了バッジを付け、冊の冒頭の進捗表示（例：第2冊の「7 / 7 章完了」）とインデックスのカードの表示を、その都度書き換えて最新に保ちます。</p>
+        </li>
+        <li>
+          <strong>「現在地」セクションもあわせて更新する</strong>
+          <p>冊を追加・完了したときは、インデックスの「現在地」も同時に更新します。直近ラウンドの結論、現在の最強方式とShogiHomeの初期選択、次段階、成功定義の状態、更新日を明記し、インデックスと冊の内容が食い違わないようにします。</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="spaces-h">
+    <h2 class="sec" id="spaces-h">関連スペース</h2>
+    <p class="sec-note">要将棋とつながる2つのスペースです。どちらも別スペースで開きます。</p>
+    <div class="pagelist">
+      <a class="pageitem external" href="../jiang-qi-ai/">
+        <div class="no">ハブ</div>
+        <div>
+          <h3>将棋AI</h3>
+          <p>強い将棋AIプロジェクトのハブ。第1冊で移植したLv1評価641値の出所はこちらで、強い将棋AIづくりの進捗・教科書・演習への入り口です。</p>
+          <div class="meta"><span class="tag ext">別スペースで開く</span></div>
+        </div>
+        <div class="arrow" aria-hidden="true">↗</div>
+      </a>
+      <a class="pageitem external" href="../yao-nojiang-qi-hurikaeri/">
+        <div class="no">対局</div>
+        <div>
+          <h3>要の将棋ふりかえり</h3>
+          <p>要の文京将棋リーグの対局を、強い将棋AIで解析した振り返り。要将棋で作る対局相手と、要の実戦の記録をつなぐ場所です。</p>
+          <div class="meta"><span class="tag ext">別スペースで開く</span></div>
+        </div>
+        <div class="arrow" aria-hidden="true">↗</div>
+      </a>
+    </div>
+  </section>
+
+  <section aria-labelledby="repo-h">
+    <h2 class="sec" id="repo-h">関連リポジトリ</h2>
+    <p class="sec-note">元資料はkaname-shogiリポジトリの学習記録と計画書（docs/plans/2026-12-13-lv1-evaluation-strength-adjustment-plan.md）です。641値の出所は強い将棋AIプロジェクトです。</p>
+    <div class="links">
+      <a href="https://github.com/oki2a24/kaname-shogi" target="_blank" rel="noopener">kaname-shogi（要将棋）</a>
+      <a href="https://github.com/oki2a24/shogi-ai-muse" target="_blank" rel="noopener">shogi-ai-muse（強い将棋AI）</a>
+    </div>
+  </section>
+
+  <footer>要将棋インデックス — 進捗と教科書の入り口。現在地は2026年12月19日更新です。</footer>
+</main>
+
+<!-- ============ TEXTBOOK ============ -->
+<main class="wrap" id="view-book" hidden>
+  <div class="book" id="book">
+    <aside class="toc" aria-label="目次">
+      <button class="toc-toggle" id="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-list">
+        <span>目次</span><span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <ol id="toc-list" hidden>
+        <li><a href="#ch1">なぜレベル1を移植したのか</a></li>
+        <li><a href="#ch2">Lv1評価の6部品と641値</a></li>
+        <li><a href="#ch3">CLIとUSIへの接続</a></li>
+        <li><a href="#ch4">強さ調整：深さ1・2・3</a></li>
+        <li><a href="#ch5">検証：敗北から本判定まで</a></li>
+        <li><a href="#ch6">成功定義の三つ組み</a></li>
+      </ol>
+    </aside>
+
+    <article>
+      <p class="ch-no" style="color:var(--wood-d);letter-spacing:.14em;font-weight:700;margin:0">教科書 第1冊</p>
+      <h1 style="font-size:clamp(28px,5vw,38px);margin:4px 0 10px">レベル1の移植</h1>
+      <p>強い将棋AIプロジェクトのレベル1（Lv1）評価を、要将棋へ取り込んだ記録です。段階1〜4、つまり評価関数の実装、CLI/USI接続、強さ調整、検証の全体を扱います。各章の終わりに理解確認の問いを置きました。理解確認は全6章回答済みです。</p>
+      <div class="progress-row">
+        <div class="progress-track" role="progressbar" aria-valuenow="6" aria-valuemin="0" aria-valuemax="6" aria-label="理解確認の進捗">
+          <div class="progress-fill" style="width:100%"></div>
+        </div>
+        <span class="progress-count">6 / 6 章完了</span>
+        <span class="badge done">完了</span>
+      </div>
+      <p class="progress-note">理解確認は全章完了しています。成功定義(c)「本人の理解確認が通る」は達成しました。</p>
+
+      <!-- Ch1 -->
+      <section class="chapter" id="ch1">
+        <div class="ch-no">第1章 <span class="badge done">完了</span></div>
+        <h2>なぜレベル1を移植したのか</h2>
+        <p>要将棋の目的は、要と対局して成長を共有することです。そのためには、要にとってちょうどよい強さの対局相手が要ります。ところが取り組みの途中、要将棋の指し手は停滞感がありました。そこで、別のプロジェクト「強い将棋AI」で既に実績のある一番下の段、レベル1の評価を借りてくることにしました。</p>
+        <p>ここで言う<span class="term">評価関数</span>とは、局面を見て「どちらがどれくらい有利か」を数値で返す仕組みです。将棋AIは、候補手を先まで読み（探索）、読み終わった局面を評価関数で点数化して、一番点の高い手を選びます。評価関数が良くなれば、同じ読みの深さでも指し手の質が上がります。</p>
+        <p>なぜ最強のレベルではなくレベル1なのか。理由は2つあります。1つは、要の相手として必要なのは「自然で、ほどよい強さ」であり、最強の評価は過剰だからです。もう1つは、学習のためです。レベル1は人手で調整された値の集まりで、部品ごとに「何を見ているか」を説明できます。機械学習で得た重みと違い、移植する側が中身を理解して取り込めます。Authorは本人、理解は本人、という原則に合う選択でした。</p>
+        <p>進め方は5段階に区切りました。</p>
+        <ol>
+          <li><span class="term">段階1：評価関数の実装</span> — Lv1評価を要将棋のコードに実装し、内訳（どの部品がいくら効いたか）も出せるようにする。</li>
+          <li><span class="term">段階2：CLI/USI接続</span> — 実装した評価を、対局の入口であるCLIとUSIの両方から選べる方式としてつなぐ。既存の方式は残す。</li>
+          <li><span class="term">段階3：強さ調整</span> — 読みの深さ1・2・3で強さの段階を作る。弱める手段は主に深さで、評価へのノイズ追加は補助に留め、次善手を確率で選ぶような不自然な弱め方はしない。</li>
+          <li><span class="term">段階4：検証</span> — 条件を事前に宣言し、色を入れ替えたペア対局で、選別（短時間）から本判定へ進める。</li>
+          <li><span class="term">段階5：理解確認</span> — この教科書を読んで、問いに答える。</li>
+        </ol>
+        <div class="qbox">
+          <h3>理解確認 — 第1章</h3>
+          <ol>
+            <li>評価関数とは何をする仕組みですか。探索との役割分担を含めて説明してください。</li>
+            <li>最強のレベルではなくレベル1を移植した理由を、2つ挙げてください。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+
+      <!-- Ch2 -->
+      <section class="chapter" id="ch2">
+        <div class="ch-no">第2章 <span class="badge done">完了</span></div>
+        <h2>Lv1評価の6部品と641値</h2>
+        <p>Lv1評価は、6つの部品の合計で局面の点数を出します。どの部品も「局面のこの側面を見ると、これくらいの価値がある」という考え方で、部品ごとの内訳を出せるように実装しました。内訳が見えることは、後で指し手の理由を説明したり、調整したりするときの土台になります。</p>
+        <table>
+          <thead><tr><th>部品</th><th>何を見ているか</th></tr></thead>
+          <tbody>
+            <tr><td><span class="term">駒位置テーブル</span></td><td>駒の種類と、盤上の位置の組み合わせごとに価値を与える表です。同じ歩でも、相手陣に近い歩と自陣の歩では価値が違う、という知識を表に持たせます。英語ではPST（piece-square table）と呼ばれます。</td></tr>
+            <tr><td><span class="term">持ち駒</span></td><td>手駒として持っている駒の価値です。持ち駒は好きな場所に打てる分、盤上の駒とは別の価値を持ちます。種類ごとに値が決まっています。</td></tr>
+            <tr><td><span class="term">守備駒の近さ</span></td><td>自分の玉を守る駒が、玉のどれくらい近くにいるかを見ます。守備駒が玉のそばに集まっている局面は、安全と評価されます。</td></tr>
+            <tr><td><span class="term">大駒の近さ</span></td><td>飛車・角などの大駒と、相手の玉との距離関係を見ます。大駒が相手玉に迫っている局面は、攻めが効いていると評価されます。</td></tr>
+            <tr><td><span class="term">大駒の利き</span></td><td>大駒の利きがどれだけ広く通っているかを見ます。利きの広い大駒は働きが大きく、狭い場所に閉じ込められた大駒は働きが小さい、という判断です。</td></tr>
+            <tr><td><span class="term">玉の安全度</span></td><td>玉そのものの安全さを見ます。玉の周りの囲いの形や、相手の利きが玉の周辺にどれだけ届いているかといった、詰まされにくさに関わる要素です。</td></tr>
+          </tbody>
+        </table>
+        <p>この6部品の値の総数は<span class="term">641値</span>です。出所は、強い将棋AIプロジェクト <a href="https://github.com/oki2a24/shogi-ai-muse" target="_blank" rel="noopener">shogi-ai-muse</a> のレベル1で使われている、手で調整された値です。機械学習で学習した重みではありません。移植にあたっては、値をそのまま持ち込み、出所とリンクを記録に残しました。値を勝手にいじらないことが、「借りてきた評価が要将棋でも効くか」を検証する前提になります。最初から調整を始めると、効いたのが移植なのか調整なのか分からなくなるからです。</p>
+        <div class="note">
+          <p><span class="term">なぜ641という数になるのか。</span>駒位置テーブルは「駒の種類 × 盤のマス」の表なので、それだけで数百の値になります。持ち駒や玉の安全度などの値が加わって、合計641値です。つまりLv1評価の知識の大部分は、駒位置テーブルという表の形で入っています。</p>
+        </div>
+        <div class="qbox">
+          <h3>理解確認 — 第2章</h3>
+          <ol>
+            <li>Lv1評価は6つの部品からできています。駒位置テーブルと持ち駒のほかに、あと4つは何でしたか。それぞれ何を見ているかも、分かる範囲で答えてください。</li>
+            <li>641値はどこから来た値ですか。「そのまま持ち込む」ことにした理由も添えてください。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+
+      <!-- Ch3 -->
+      <section class="chapter" id="ch3">
+        <div class="ch-no">第3章 <span class="badge done">完了</span></div>
+        <h2>CLIとUSIへの接続</h2>
+        <p>評価関数を実装しただけでは対局できません。段階2では、Lv1評価を使う指し手の決め方を、対局の入口である2つの経路から選べるようにしました。</p>
+        <ul>
+          <li><span class="term">CLI</span> — コマンドラインから直接対局・動作確認をするための入口です。開発中の確認や、要との対局の土台になります。</li>
+          <li><span class="term">USI</span> — 将棋GUI（ShogiHome）とエンジンがやり取りするための標準プロトコルです。USIに対応しておくと、ShogiHomeの画面からエンジンを対局相手として使えます。</li>
+        </ul>
+        <p>方式の名前は、深さと組み合わせて「<span class="term">Lv1深さ1</span>」「<span class="term">Lv1深さ2</span>」「<span class="term">Lv1深さ3</span>」の3段階です（深さの意味は次の章で説明します）。大事なのは、既存の方式を消さずに残したことです。従来の方式である<span class="term">二手先読み</span>はそのまま残し、Lv1の3段階を新しい選択肢として追加しました。既存を残すことで、「新しい方式が従来より強いか」を直接対局で比べられます。検証の相手はこの二手先読みです。</p>
+        <div class="qbox">
+          <h3>理解確認 — 第3章</h3>
+          <ol>
+            <li>CLIとUSIは、それぞれ何のための入口ですか。</li>
+            <li>既存の方式（二手先読み）を消さずに残したのはなぜですか。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+
+      <!-- Ch4 -->
+      <section class="chapter" id="ch4">
+        <div class="ch-no">第4章 <span class="badge done">完了</span></div>
+        <h2>強さ調整：深さ1・2・3</h2>
+        <p>強さの段階は、<span class="term">読みの深さ</span>で作りました。深さとは、先読みする手数のことです。深さ1は自分の手を1手読んで評価する、深さ2は相手の応手まで、深さ3はさらにその先まで読む、という具合です。深く読むほど強いのが普通ですが、読む手数が増えるほど計算時間も増えます。</p>
+        <p>弱める手段として深さを主役にしたのは、指し手の自然さを保つためです。評価にノイズを混ぜたり、わざと次善手を選んだりすると、弱くはなりますが「変な手」を指すようになります。深さを浅くする弱め方は、読みが浅いだけで手の選び方自体は筋が通っているので、要の相手として自然です。</p>
+        <p>段階が本当に段階になっているか、つまり深い方が強いか（<span class="term">単調性</span>）を、各20局の対局で確かめました。得点率は、勝ちを1点、引き分けを0.5点として数えた割合です。</p>
+        <div class="bar-row"><div class="bar-lbl">深さ2 対 深さ1<br>19勝1分0敗</div><div class="bar-track"><div class="bar-fill good" style="width:97.5%"></div></div><div class="bar-val">97.5%</div></div>
+        <div class="bar-row"><div class="bar-lbl">深さ3 対 深さ2<br>8勝5分7敗</div><div class="bar-track"><div class="bar-fill" style="width:52.5%"></div></div><div class="bar-val">52.5%</div></div>
+        <p>結果は対照的でした。深さ2と深さ1の差は明確で、深さ2がほぼ全勝です。一方、深さ3と深さ2は互角でした。理由は時間です。通常の持ち時間では、深さ3まで読み切れる手が少なく、多くの局面で深さ2相当の読みで止まってしまうため、深さ3は実質深さ2とほぼ同じ強さになっていました。</p>
+        <div class="note">
+          <p>強さ調整としての結論：<span class="term">深さ1と2の段差は大きく、2と3の段差は小さい。</span>要の相手としては、まず深さ1と深さ2が実用的な段階になります。深さ3を本当に一段強くするには、読みを速くするか、持ち時間を長くする必要があります。</p>
+        </div>
+        <div class="qbox">
+          <h3>理解確認 — 第4章</h3>
+          <ol>
+            <li>弱める手段として、ノイズや次善手ではなく深さを主役にしたのはなぜですか。</li>
+            <li>深さ3が深さ2と互角だった理由を説明してください。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+
+      <!-- Ch5 -->
+      <section class="chapter" id="ch5">
+        <div class="ch-no">第5章 <span class="badge done">完了</span></div>
+        <h2>検証：敗北から本判定まで</h2>
+        <p>検証は、条件を事前に宣言してから行いました。先に条件を決めておくのは、結果を見てから都合のよい解釈をしないためです。対局は先手・後手を入れ替えたペアで行い、先手有利の影響を相殺します。まず短時間の<span class="term">選別</span>で見込みを確かめ、通過したら<span class="term">本判定</span>に進む二段構えで、証拠が十分に集まれば途中で打ち切る早期終了も条件に含めました。時間の上限は、選別30分以内、本判定はおよそ8時間以内を目安とし、超えるようなら条件そのものを見直すことにしていました。</p>
+
+        <h3>選別で大きく負けた</h3>
+        <p>最初の選別は、深さ2段階 対 二手先読みで、<span class="term">1勝5分14敗、得点率17.5%</span>。事前に決めたゲート（得点率35%以下なら止まる）に触れる、明確な敗北でした。借りてきた評価が悪いのではないか、という疑いも出ましたが、敗因を切り分けると、評価ではなく別の場所にありました。</p>
+
+        <h3>敗因は時間予算と、落下先</h3>
+        <p>敗因は2つでした。1つは<span class="term">時間予算</span>です。1手に使える時間の配分に秒読みが含まれておらず、深さ2まで読み切れる手が全体の36%しかありませんでした。深さ2のつもりが、実際は読み切れないまま指していたのです。もう1つは<span class="term">中断時の落下先</span>です。時間が来て読みを中断したとき、評価済みの候補手の中から最善を選ぶのではなく、予備の手に落下していました。その予備手が指された割合は39%に達していました。</p>
+        <p>つまり敗北の正体は、「評価が悪い」のではなく「深さ2として振る舞えていなかった」ことです。ここを直さずに評価をいじっても、原因と対策がずれてしまいます。</p>
+
+        <h3>最小修正と、選別の再測定</h3>
+        <p>修正は承認された範囲の2点だけに絞りました。</p>
+        <ol>
+          <li>中断時も、評価済み候補の中の最善手を返すようにする。</li>
+          <li>時間予算の配分に秒読みを含める。</li>
+        </ol>
+        <table>
+          <thead><tr><th>指標</th><th class="num">修正前</th><th class="num">修正後</th></tr></thead>
+          <tbody>
+            <tr><td>深さ2まで読み切れた手の割合（深さ2完了率）</td><td class="num">36%</td><td class="num">78.8%</td></tr>
+            <tr><td>予備手に落下した割合</td><td class="num">39%</td><td class="num">0%</td></tr>
+            <tr><td>選別の結果（深さ2 対 二手先読み、20局）</td><td class="num">1勝5分14敗<br>17.5%</td><td class="num">17勝3敗<br>85.0%</td></tr>
+          </tbody>
+        </table>
+        <p>選別の再測定は<span class="term">17勝3敗、得点率85.0%</span>でゲートを通過しました。ただし注意点が1つあります。時間予算の変更は相手側（二手先読み）にも適用されるため、差の全部が候補側の改善とは言えません。その旨は記録に明記しました。条件を変えたら、変わった分だけ解釈も慎重にする、ということです。</p>
+
+        <h3>本判定</h3>
+        <p>本判定は深さ2段階 対 二手先読み、最大200局の条件で開始し、<span class="term">40局で33勝7敗、得点率82.5%</span>。証拠ラインに到達したため早期終了しました。採用基準を満たし、成功定義(a)「現行方式に勝ち越す」を達成しました。</p>
+        <div class="flow" aria-label="検証の流れ">
+          <div class="step"><b>選別</b>1勝5分14敗・17.5%</div><div class="arr">→</div>
+          <div class="step"><b>敗因切り分け</b>時間予算と落下先</div><div class="arr">→</div>
+          <div class="step"><b>最小修正</b>2点のみ</div><div class="arr">→</div>
+          <div class="step"><b>選別再測定</b>17勝3敗・85.0%</div><div class="arr">→</div>
+          <div class="step"><b>本判定</b>33勝7敗・82.5%</div>
+        </div>
+        <div class="qbox">
+          <h3>理解確認 — 第5章</h3>
+          <ol>
+            <li>最初の選別で大きく負けた敗因を、2つ挙げて説明してください。なぜ「評価が悪い」ではなかったのですか。</li>
+            <li>最小修正の2点と、その結果（深さ2完了率と予備手の割合の変化）を述べてください。</li>
+            <li>選別再測定の結果を解釈するときの注意点は何でしたか。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+
+      <!-- Ch6 -->
+      <section class="chapter" id="ch6">
+        <div class="ch-no">第6章 <span class="badge done">完了</span></div>
+        <h2>成功定義の三つ組み</h2>
+        <p>この取り組みの成功は、最初に3つの条件で定義しました。対局の勝敗だけで終わらせないための定義です。</p>
+        <table>
+          <thead><tr><th>条件</th><th>内容</th><th>状態</th></tr></thead>
+          <tbody>
+            <tr><td><span class="term">(a)</span></td><td>現行方式（二手先読み）に勝ち越す</td><td><span class="badge done">達成</span><br>本判定33勝7敗、82.5%</td></tr>
+            <tr><td><span class="term">(b)</span></td><td>要が、相手が強くなった・手が自然になったと感じる</td><td><span class="badge hold">保留</span><br>main統合後、実際の対局で確認</td></tr>
+            <tr><td><span class="term">(c)</span></td><td>本人の理解確認が通る</td><td><span class="badge done">達成</span><br>全6章の問いへ回答済み</td></tr>
+          </tbody>
+        </table>
+        <p>(a)は機械同士の対局で測れる条件、(b)は要の実感という、このプロジェクトの目的そのものに当たる条件、(c)はAuthorとしての理解という条件です。(b)をmain統合後まで保留したのは、統合前の枝（ブランチ）の状態で要に対局させても、日常の対局環境とは違うからです。(c)は全6章の回答を終えて達成しました。(b)は統合後に確かめる順番です。</p>
+        <p>振り返ると、この移植で一番の学びは評価そのものより検証の過程にありました。選別で負けたとき、評価を疑って調整に走っていたら、原因である時間予算と落下先にはたどり着けませんでした。条件を事前に宣言し、敗因を切り分け、修正を最小に絞り、解釈の注意点を記録する。その一連の作法が、33勝7敗という結果の信頼性を支えています。</p>
+        <div class="qbox">
+          <h3>理解確認 — 第6章</h3>
+          <ol>
+            <li>成功定義の3条件を挙げ、それぞれの現在の状態を述べてください。</li>
+            <li>(b)をmain統合後まで保留したのはなぜですか。</li>
+          </ol>
+          <p class="how">全問回答済みです。これで理解確認は全章完了（6/6）となりました。</p>
+        </div>
+        <a class="backlink" href="#index">← インデックスに戻る</a>
+      </section>
+    </article>
+  </div>
+  <footer>教科書 第1冊「レベル1の移植」 — 数値は2026年12月13日の実測。元資料：kaname-shogi学習記録と計画書（docs/plans/2026-12-13-lv1-evaluation-strength-adjustment-plan.md）。</footer>
+</main>
+
+<!-- ============ TEXTBOOK 2 ============ -->
+<main class="wrap" id="view-book2" hidden>
+  <div class="book" id="book2">
+    <aside class="toc" aria-label="目次">
+      <button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-list-2">
+        <span>目次</span><span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <ol id="toc-list-2" hidden>
+        <li><a href="#b2-ch1">第1章　なぜ並び替えか</a></li>
+        <li><a href="#b2-ch2">第2章　全体像：どこを変えたか</a></li>
+        <li><a href="#b2-ch3">第3章　コードを1行ずつ：order_moves</a></li>
+        <li><a href="#b2-ch4">第4章　αβ枝刈りと順序</a></li>
+        <li><a href="#b2-ch5">第5章　測定：固定局面と対局</a></li>
+        <li><a href="#b2-ch6">第6章　粗さと限界・次回</a></li>
+        <li><a href="#b2-final">総合　全体像に対する理解確認</a></li>
+      </ol>
+    </aside>
+
+    <article>
+      <p class="ch-no" style="color:var(--wood-d);letter-spacing:.14em;font-weight:700;margin:0">教科書 第2冊</p>
+      <h1 style="font-size:clamp(28px,5vw,38px);margin:4px 0 10px">手の並び替え</h1>
+      <p>2026年12月16日に実装し、12月16〜17日の対局測定で採用判定になった変更です。新しい方式 <code>AlphaBeta4Lv1Ordered</code> は、深さ上限4・Lv1手作り評価のまま、「合法手をどの順に読むか」だけを変えたものです。評価も深さも既存の <code>AlphaBeta4Lv1</code> と揃えてあるので、差が出れば並び替えの効果だと切り分けられます。</p>
+        <p>「Lv1」は別プロジェクト shogi-ai-muse（強い将棋AI）の最弱レベル「Lv1」の手作り評価を移植したもので、前回の理解確認で扱った評価関数です。今回そこは変えていません。</p>
+      <div class="progress-row">
+        <div class="progress-track" role="progressbar" aria-valuenow="7" aria-valuemin="0" aria-valuemax="7" aria-label="理解確認の進捗">
+          <div class="progress-fill" style="width:100%"></div>
+        </div>
+        <span class="progress-count">7 / 7 章完了</span>
+        <span class="badge done">完了</span>
+      </div>
+      <p class="progress-note">理解確認は全章完了しています。mainへ統合済みで、ShogiHomeの初期選択はAlphaBeta4Lv1、最強はAlphaBeta4Lv1Orderedです。要との対局確認（2026年12月19日）まで記録して、このラウンドは終了しました。</p>
+
+<section aria-labelledby="result-h">
+    <h2 class="sec" id="result-h">今回の変更の結論（先に全体像）</h2>
+    <p class="sec-note">詳しい経緯と測定は教科書の第1章・第5章で扱います。数字はブランチ <code>codex/move-ordering-lv1</code> の記録（<code>docs/learning/move-ordering.md</code>）に基づきます。mainへ統合済みで、ShogiHomeの初期選択はAlphaBeta4Lv1、最強はAlphaBeta4Lv1Orderedです。</p>
+    <div class="verdict">
+      <div class="card"><div class="big">282,603 → 90,602</div><div class="lbl">固定6局面・深さ4の総ノード数（並び替えなし → あり）。約68%減。時間合計も751.4秒 → 221.5秒。</div></div>
+      <div class="card"><div class="big">スコア不一致 0</div><div class="lbl">固定深さのスコアは全局面・全深さで一致。読み切れば答えは変わらないことの確認。</div></div>
+      <div class="card"><div class="big">53勝3分24敗</div><div class="lbl">本判定80局（1分＋10秒秒読み）の得点率0.681。事前宣言した判定で採用となり、Difficulty最強に置かれました。</div></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="how-h">
+    <h2 class="sec" id="how-h">進め方</h2>
+    <div class="steps-guide">
+      <div class="card"><div class="n">一</div><h3>教科書を読む</h3><p>なぜ並び替えなのか、どこを変えたのか、測定で何が分かったのかを、章ごとに追います。</p></div>
+      <div class="card"><div class="n">二</div><h3>ステップ実行で追う</h3><p>実際のコード <code>order_moves</code> を1行ずつ実行し、手の列と変数がどう変わるかを見ます。αβ枝刈りの効き方も対比できます。</p></div>
+      <div class="card"><div class="n">三</div><h3>理解確認に答える</h3><p>各章末と最後の総合の問いに、チャットで1問ずつ答えました。全7節・18問が完了しています。</p></div>
+    </div>
+  </section>
+
+      <section class="chapter" id="b2-ch1">
+        <div class="ch-no">第1章 <span class="badge done">完了</span></div>
+        <h2>なぜ並び替えか</h2>
+        <p>きっかけは実測でした。要は既定の <code>AlphaBeta2Lv1</code>（深さ上限2）に勝ち、「まだ弱い」と感じました。ところが深さ上限3の方式は、深さ2に直接対局で負け越しています（8勝5分7敗）。深く読むはずの方式が強くならないのは、持ち時間（1分＋10秒秒読み、1手の目標6秒・上限12秒）の中で深さ3を読み切れず、結局は深さ2までの結果を使うことが多いためです。</p>
+        <p>つまり律速（いちばん効いている制約）は「深さ上限の数字」ではなく「<span class="term">時間内に読み切れるか</span>」でした。深さ上限を5や6に上げるだけでは、読み切れない深さの途中で打ち切られて部分的に採用される手が増えるだけになりやすい。そこで候補の先頭に置いたのが手の並び替えです。</p>
+        <h3>並び替えが効く理由を一言で</h3>
+        <p>αβ探索は、良い手を先に読むほど枝刈りが効きます（仕組みは第4章）。同じ深さでも読む局面数が減るので、同じ時間でより確実に読み切れるようになり、時間切れで途中採用になる場面が減ります。読み切った場合の結果は変わらないので、正確さを犠牲にせず速度だけを上げる変更です。</p>
+        <div class="note">
+          <p><b>用語：枝刈り</b>　探索の途中で「この先はどう転んでも選ばれない」と分かった枝を読むのをやめること。αβ探索の枝刈りは結果を変えません。省略できる枝の量は、手を読む順序で大きく変わります。</p>
+        </div>
+        <div class="qbox">
+          <h3>理解確認 — 第1章</h3>
+          <ol>
+            <li>深さ3が深さ2に負け越した理由を説明してください。「深さ上限」ではなく何が律速でしたか。</li>
+            <li>深さ上限を上げる前に並び替えを選んだ理由を述べてください。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+      <section class="chapter" id="b2-ch2">
+        <div class="ch-no">第2章 <span class="badge done">完了</span></div>
+        <h2>全体像：どこを変えたか</h2>
+        <p>変更は3か所だけです。合法手生成そのもの（<code>movegen</code>）の固定順は変えず、並び替えは探索の都合として将棋アダプタ（<code>kaname_shogi/search/shogi.py</code>）に置きました。既存14方式は不変で、新方式だけが並び替えを有効化します。</p>
+        <div class="flow" aria-label="処理の流れ">
+          <span class="step"><b>ShogiHomeのDifficulty</b>AlphaBeta4Lv1Ordered が最強として先頭</span><span class="arr">→</span>
+          <span class="step"><b>game_search.py</b>深さ4・Lv1評価に割り当て、並び替え有効の方式として印を付ける</span><span class="arr">→</span>
+          <span class="step"><b>search/shogi.py の inspect</b>合法手を生成し、有効なときだけ order_moves で並び替える</span><span class="arr">→</span>
+          <span class="step new"><b>order_moves（今回の追加）</b>駒取り・成り優先に並び替える</span><span class="arr">→</span>
+          <span class="step"><b>search/core.py</b>αβ探索の本体。手の列を先頭から読み、枝刈りする</span>
+        </div>
+        <table>
+          <tr><th>ファイル</th><th>変更</th><th>意味</th></tr>
+          <tr><td><code>kaname_shogi/search/shogi.py</code></td><td><code>order_moves</code> を追加。<code>make_operations</code> 等に <code>move_ordering</code> 引数（既定 <code>False</code>）</td><td>並び替えの本体。既定では生成順のままなので、既存方式の挙動は変わらない</td></tr>
+          <tr><td><code>kaname_shogi/game_search.py</code></td><td>新方式を深さ4に割り当て、<code>_ORDERED_POLICIES</code> に登録</td><td>深さ・評価を AlphaBeta4Lv1 と揃え、並び替えだけの効果を分けて測れるようにする</td></tr>
+          <tr><td><code>kaname_shogi/movegen.py</code> ほか</td><td>方式の列挙値と、USI・CLIの選択肢・Difficulty宣言順への追加</td><td>ShogiHomeから選べるようにする。宣言順の先頭が最強、初期選択は2番目（AlphaBeta4Lv1）になる</td></tr>
+        </table>
+        <p>優先順は次のとおりです。同点の手は生成順の相対順を保ちます（Pythonの <code>sorted</code> が安定ソートであることを使っています）。</p>
+        <ol>
+          <li><span class="term">駒取りの手</span>：取る駒の価値が高い順。同価値なら取る側の駒の価値が低い順（安い駒で高い駒を取る手を先に）。同点なら成る手が先。</li>
+          <li><span class="term">駒を取らない成りの手</span></li>
+          <li><span class="term">その他の手</span>：静かな盤上移動と駒打ち。</li>
+        </ol>
+        <div class="note">
+          <p><b>用語：MVV-LVA</b>　「取る駒の価値（Most Valuable Victim）が高い順、同点なら取る側の価値（Least Valuable Attacker）が低い順」という並び替えの定石の名前です。今回の駒取りの順序はこれに当たります。駒の価値は新しい表を作らず、既存の駒得評価が使う谷川浩司さんの参考値（歩1・銀8・金9・角13・飛15など）をそのまま引いています。</p>
+          <p><b>入れなかったもの</b>　王手優先、killer手（同じ深さで枝刈りを起こした手を覚えて優先する手）、history（過去に良かった手の履歴で優先する仕組み）、SEE（駒の取り合いの損得を先に計算する仕組み）は第一版に入れていません。第6章で扱います。</p>
+        </div>
+        <div class="qbox">
+          <h3>理解確認 — 第2章</h3>
+          <ol>
+            <li>並び替えを合法手生成（movegen）ではなく将棋アダプタに置いた理由を述べてください。</li>
+            <li>既存14方式の挙動が変わらないのは、どの仕組みによるものですか。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+      <section class="chapter" id="b2-ch3">
+        <div class="ch-no">第3章 <span class="badge done">完了</span></div>
+        <h2>コードを1行ずつ：order_moves</h2>
+        <p>並び替えの本体は <code>kaname_shogi/search/shogi.py</code> の <code>order_moves</code> です。下のステップ実行は、実コードの実行部分（67〜85行目。41〜65行目の説明文は省略）を、手の例8つに対して1行ずつ追います。「進む」で1ステップずつ、「再生」で自動で進みます。上の手の列と、その下のコードのハイライト、変数の表示が連動します。操作ボタンは画面の下端に貼り付くので、コードを見ながらその場で進められます。</p>
+        <p>手の例は、順序の決まり方を見るためのものです（特定の局面の合法手ではありません）。各手に付く4つ組の数値 <code>key</code> が小さい手ほど先に読まれます。</p>
+        <div class="stage" id="stage-order">
+        <div class="stage-head">
+          <h3>order_moves のステップ実行</h3>
+          <span class="src">kaname_shogi/search/shogi.py 67–85行目（実コード）</span>
+        </div>
+        <div class="stage-stack">
+          <div>
+            <p class="panel-label js-list-label">手の列（生成順）</p>
+            <div class="movelist js-movelist"></div>
+          </div>
+          <div>
+            <p class="panel-label">コード</p>
+            <div class="codeview js-code" aria-label="order_moves のコード"></div>
+          </div>
+        </div>
+        <div class="stepper-dock">
+        <div class="dock-head">
+          <span>今のステップの変数と解説</span>
+          <button type="button" class="dock-toggle js-dock-toggle" aria-expanded="true" aria-label="order_moves のステップ実行の変数と解説を畳む">▾ 畳む</button>
+        </div>
+        <div class="js-dock-detail">
+          <div class="vars js-vars"></div>
+          <p class="codenote js-note"></p>
+        </div>
+        <div class="playback">
+          <button type="button" class="js-reset" aria-label="order_moves のステップ実行を最初から">最初から</button>
+          <button type="button" class="js-prev" aria-label="order_moves のステップ実行を1ステップ戻る">← 戻る</button>
+          <button type="button" class="primary js-play" aria-label="order_moves のステップ実行を再生">再生</button>
+          <button type="button" class="js-next" aria-label="order_moves のステップ実行を1ステップ進む">進む →</button>
+          <input type="range" class="js-slider" min="0" max="0" value="0" aria-label="order_moves のステップ実行のステップ位置">
+          <span class="progress js-progress"></span>
+        </div>
+      </div>
+      </div>
+        <h3>見てほしいところ</h3>
+        <ul>
+          <li><code>key</code> の1要素目がカテゴリです。駒取り=0、取らない成り=1、その他=2。タプルは先頭から比べるので、カテゴリが違う手同士は残りの要素を見ません。</li>
+          <li>取る駒の価値にマイナスが付いているのは、「価値が高い手ほど小さいkey」にするためです。角（13）を取る手は -13、歩（1）を取る手は -1 で、-13の方が先に来ます。</li>
+          <li>取る側の価値はそのまま入ります。同価値の駒を取る手同士では、歩（1）で取る手が銀（8）で取る手より先です。</li>
+          <li>駒打ちは <code>BoardMove</code> ではないので、68行目の分岐に入らず、そのままカテゴリ2になります。</li>
+          <li>玉を取る手は、玉に参考価値が定義されていないため、<code>_ordering_value</code> が大きな値 1,000,000 を返し、最優先になります（29〜38行目）。</li>
+        </ul>
+        <div class="qbox">
+          <h3>理解確認 — 第3章</h3>
+          <ol>
+            <li><code>key</code> の4要素はそれぞれ何を表しますか。取る駒の価値にマイナスが付いている理由も添えてください。</li>
+            <li>「歩で角を取って成る」と「銀で角を取る」ではどちらが先に読まれますか。keyのどの要素で決まりますか。</li>
+            <li>第2章で扱った安定ソートを使って、同点の手の相対順が生成順のまま保たれるのはなぜか説明してください。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+      <section class="chapter" id="b2-ch4">
+        <div class="ch-no">第4章 <span class="badge done">完了</span></div>
+        <h2>αβ枝刈りと順序</h2>
+        <p>探索本体 <code>kaname_shogi/search/core.py</code> の <code>visit</code> は、手の列を先頭から1手ずつ読みます。各手を読んだあと、その時点の最善値で境界を更新し、境界同士が交差したら残りの手を省略します（167〜173行目）。コードでは境界を <code>lower</code>（下限）と <code>upper</code>（上限）と呼んでいます。一般にα・βと呼ばれるものに当たります。</p>
+        <ul>
+          <li><span class="term">lower（下限）</span>：自分番の局面で「少なくともこの値までは確保できている」という値。良い手を読むほど上がります。</li>
+          <li><span class="term">upper（上限）</span>：相手番の局面で「相手はこの値以下に抑えてくる」という値。相手にとって良い応手を読むほど下がります。</li>
+          <li><span class="term">lower &gt;= upper で打ち切り</span>：確保済みの値以上を相手が許さないと分かった時点で、その先を読んでも最終選択は変わらないので省略できます。</li>
+        </ul>
+        <h3>文章で追う：境界が交差するとはどういうことか</h3>
+        <p>まず前提をそろえます。評価値は自分視点で、大きいほど自分に有利です。自分の番では一番大きい値を選べる手を探し、相手の番では、相手が一番小さい値を選べる応手を探します。探索はこの「自分は最大化、相手は最小化」を交互に繰り返すものです。</p>
+        <p>そのうえで、<code>lower</code> と <code>upper</code> は、どちらも確定した値ではなく、「ありうる値の範囲」の両端です。<code>lower</code> は「少なくともここまでは確保できている」という下限、<code>upper</code> は「この候補は、せいぜいここまでしかいかない」という上限です。手を読むほど範囲は狭まります。そして下限が上限に追いついた（<code>lower &gt;= upper</code>）ら、その候補が確保済みの手を上回ることはもうあり得ない、と確定します。ここが枝刈りの肝です。</p>
+        <p>具体例で追います。自分の候補が手A・手B・手Cで、各候補への相手の応手が3つずつ、応手の先の評価値が次のとおりだとします（下のデモと同じ例です）。</p>
+        <ul>
+          <li>手A：応手の評価値は 3、5、4。相手は最小の3を選ぶので、手Aの値は3。</li>
+          <li>手B：2、9、1。相手は最小の1を選ぶので、手Bの値は1。</li>
+          <li>手C：6、7、8。相手は最小の6を選ぶので、手Cの値は6（最善）。</li>
+        </ul>
+        <p>良い順（手C → 手A → 手B）で読むと、こうなります。</p>
+        <ol>
+          <li><b>手Cを読む。</b>応手を3つ読んで、手Cの値が6と確定します。「少なくとも6は確保できている」ので、<code>lower</code> が6になります。</li>
+          <li><b>手Aを読む。</b>最初の応手で評価値3が出た時点で、手Aの <code>upper</code> は3になります。これは「手Aを指せば、相手はこの応手で3まで抑えられる。残りの応手を調べればもっと下がるかもしれないが、3より上がることはない」という意味です。確保済みの6（<code>lower</code>）に届かないことが、この時点で確定します。残りの応手（5と4）は読まずに省略できます。</li>
+          <li><b>手Bも同じです。</b>最初の応手で2が出て <code>upper</code> が2になり、6に届かないと確定するので、残り（9と1）は読みません。9という大きな値があっても、相手がそれを選ぶことはないからです。</li>
+        </ol>
+        <p>読んだ葉（評価値）は手Cの3枚＋手Aの1枚＋手Bの1枚＝5枚で、選ぶ手は手C（値6）です。ここで大事なのは、<span class="term">手Aと手Bの正確な値を知る必要がなかった</span>ことです。探索の目的は全候補の正確な値を出すことではなく、最善の手を選ぶことです。「確保済みの手に届かない」と分かった候補は、どれだけ届かないかまで調べなくてよいのです。</p>
+        <p>逆に生成順（手A → 手B → 手C）で読むと、手Aを3枚読んで値3が確定し、<code>lower</code> は3にしかなりません。手Bは最初の応手2で <code>upper</code> が2になり、3以下なので残りを省略できますが、手Cは応手が6、7、8とどれも3より大きく、「3を上回るかもしれない」状態が最後まで続くため、3枚すべてを読むことになります。合計7枚です。</p>
+        <p>つまり、良い手を先に読むと <code>lower</code> が早く高くなり、他の候補は少し読んだだけで「届かない」と証明できます。悪い順では <code>lower</code> が低く、「届くかもしれない」候補が多く残るため、最後まで読むことになります。並び替えが効くのはこのためで、深さが増えて候補の枝が増えるほど、省略できる量の差は大きくなります。なお、<code>lower &gt;= upper</code> の「=」は、同点でも省略してよいという意味です。同点の候補に乗り換える必要はないからです（同点の最善手のうちどれが残るかは、読む順序で変わります。第5章で触れます）。</p>
+        <p>下のデモは、いま文章で追った例そのものです（深さ2の小さな探索）。自分の候補は手A・手B・手C、各候補への相手の応手が3つずつあり、葉の数値は自分視点の評価値です。相手は小さい値を選び、自分は大きい値を選びます。最善は手C（値6）です。「良い順」と「生成順」を切り替えて、読む葉の数がどう変わるか見てください。結果（選ぶ手と値）はどちらも同じです。</p>
+        <div class="stage" id="stage-ab">
+        <div class="stage-head">
+          <h3>αβ枝刈りの対比デモ</h3>
+          <span class="src">kaname_shogi/search/core.py 163–173行目（実コード）</span>
+        </div>
+        <div class="mode-tabs" role="group" aria-label="読む順序の切り替え">
+          <button type="button" data-order="C,A,B" aria-pressed="true">良い順（C → A → B）</button>
+          <button type="button" data-order="A,B,C" aria-pressed="false">生成順（A → B → C）</button>
+        </div>
+        <div class="stage-stack">
+          <div>
+            <p class="panel-label">探索の木（葉＝評価値、自分視点）</p>
+            <div class="tree js-tree"></div>
+            <div class="counters js-counters"></div>
+          </div>
+          <div>
+            <p class="panel-label">コード（枝刈りの部分）</p>
+            <div class="codeview js-code" aria-label="core.py の枝刈り部分のコード"></div>
+          </div>
+        </div>
+        <div class="stepper-dock">
+        <div class="dock-head">
+          <span>今のステップの変数と解説</span>
+          <button type="button" class="dock-toggle js-dock-toggle" aria-expanded="true" aria-label="αβ枝刈りの対比デモの変数と解説を畳む">▾ 畳む</button>
+        </div>
+        <div class="js-dock-detail">
+          <div class="vars js-vars"></div>
+          <p class="codenote js-note"></p>
+        </div>
+        <div class="playback">
+          <button type="button" class="js-reset" aria-label="αβ枝刈りの対比デモを最初から">最初から</button>
+          <button type="button" class="js-prev" aria-label="αβ枝刈りの対比デモを1ステップ戻る">← 戻る</button>
+          <button type="button" class="primary js-play" aria-label="αβ枝刈りの対比デモを再生">再生</button>
+          <button type="button" class="js-next" aria-label="αβ枝刈りの対比デモを1ステップ進む">進む →</button>
+          <input type="range" class="js-slider" min="0" max="0" value="0" aria-label="αβ枝刈りの対比デモのステップ位置">
+          <span class="progress js-progress"></span>
+        </div>
+      </div>
+      </div>
+        <p>ポイントは、良い手を先に読むと <code>lower</code> が早く高くなり、他の候補では相手の応手を1つ読んだだけで <code>lower &gt;= upper</code> になって残りを省略できることです。逆に悪い順では、境界が交差するのが遅く、余分な葉を読むことになります。深さが増えるほど、この差は掛け算で効いてきます。</p>
+        <div class="note">
+          <p><b>「打ち切り」の2つの意味</b>　枝刈りの打ち切り（<code>break</code>）は「読まなくてよい枝を省略する」ことで、並び替えで増えます。一方、時間切れの打ち切りは「読み切れないまま途中の結果を使う」ことで、並び替えで減ります。今回の変更が狙うのは、前者を増やして後者を減らすことです。</p>
+        </div>
+        <div class="qbox">
+          <h3>理解確認 — 第4章</h3>
+          <ol>
+            <li><code>lower &gt;= upper</code> で残りの手を省略してよいのは、なぜですか。</li>
+            <li>第1章で触れた「読み切れば結果は変わらない」を前提に、順序を変えても固定深さの結果が変わらないのに読む局面数が変わるのはなぜか説明してください。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+      <section class="chapter" id="b2-ch5">
+        <div class="ch-no">第5章 <span class="badge done">完了</span></div>
+        <h2>測定：固定局面と対局</h2>
+        <p>検証は2段構えでした。まず固定局面で「読み切れば答えが変わらず、速くなるか」を確かめ、次に事前宣言した条件で対局測定を行いました。条件を先に宣言するのは、結果を見てから都合のよい解釈をしないためです。</p>
+        <h3>固定局面測定</h3>
+        <p>局面は測定前に固定した7局面（初期局面、標本4局面、序盤・終盤寄り2局面）です。うち1局面（ordering-seed2-ply40）は並び替えなしの深さ4が30分以上終わらず中断したため、合計は残り6局面です。この除外は、並び替えなし側が極端に遅い局面を外すので、効果を小さく見積もる方向に働きます。</p>
+        <table>
+          <tr><th>深さ</th><th class="num">なし ノード数</th><th class="num">あり ノード数</th><th class="num">なし 時間合計</th><th class="num">あり 時間合計</th></tr>
+          <tr><td>2</td><td class="num">1,954</td><td class="num">1,008</td><td class="num">5.0秒</td><td class="num">2.5秒</td></tr>
+          <tr><td>3</td><td class="num">37,343</td><td class="num">15,183</td><td class="num">90.2秒</td><td class="num">37.6秒</td></tr>
+          <tr><td>4</td><td class="num">282,603</td><td class="num">90,602</td><td class="num">751.4秒</td><td class="num">221.5秒</td></tr>
+        </table>
+        <div class="bar-row"><span class="bar-lbl">深さ4 ノード数（なし）</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="bar-val">282,603</span></div>
+        <div class="bar-row"><span class="bar-lbl">深さ4 ノード数（あり）</span><span class="bar-track"><span class="bar-fill indigo" style="width:32%"></span></span><span class="bar-val">90,602</span></div>
+        <ul>
+          <li>固定深さのスコアは全局面・全深さで一致しました（不一致0）。同点の最善手が変わったのは18件中2件で、これは同点の手のうち先に読んだ方が残るためです。</li>
+          <li>時間は並列4で測定したため並列負荷下の値です。ノード数とスコアは負荷によらないので、結論の主役はノード数です。</li>
+          <li>時間制限（1手の予算）での測定では、完了深さが2→3に上がった局面が3件、3のままが3件でした。「読み切れる深さが上がる」ことが直接見えた部分です。</li>
+        </ul>
+        <h3>対局測定</h3>
+        <p>条件は事前宣言どおり、1分＋10秒秒読み、先後交換、共通8手ランダム序盤、並列4、無効局0です。</p>
+        <table>
+          <tr><th>段階</th><th>結果</th><th class="num">得点率</th><th>判定</th></tr>
+          <tr><td>選別20局</td><td>12勝3分5敗</td><td class="num">0.675</td><td>通過</td></tr>
+          <tr><td>本判定80局</td><td>53勝3分24敗</td><td class="num">0.681</td><td>採用（最大200局の途中で早期終了）</td></tr>
+        </table>
+        <p>本判定の早期終了は、SPRTという判定方法の上側境界に到達したためです。SPRTは「互角である」という仮説と「一定以上強い」という仮説のどちらが尤もらしいかを、対局のたびに更新して判定する方法で、証拠が十分に集まった時点で止められます。今回は80局時点で境界（LLR 2.944）を超える値（3.473）に達しました。</p>
+        <p>採用により、Difficulty宣言順は AlphaBeta4Lv1Ordered が最強として先頭に置かれました。mainへ統合済みで、ShogiHomeの初期選択（2番目）は AlphaBeta4Lv1、最強の AlphaBeta4Lv1Ordered は手動で選んで対局します。</p>
+        <div class="qbox">
+          <h3>理解確認 — 第5章</h3>
+          <ol>
+            <li>固定局面測定で「スコア一致」と「ノード数減少」の両方が必要だったのは、なぜですか。片方だけでは何が言えませんか。</li>
+            <li>30分以上終わらなかった局面を合計から除いたことは、結論を強める方向ですか、弱める方向ですか。</li>
+            <li>本判定が80局で止まった理由と、その解釈の注意点を述べてください。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+      <section class="chapter" id="b2-ch6">
+        <div class="ch-no">第6章 <span class="badge done">完了</span></div>
+        <h2>粗さと限界・次回</h2>
+        <p>今回の並び替えは意図的に粗い第一版です。既知の粗さとして受け入れているのは、<span class="term">守られた駒を取る手の過大優先</span>です。例えば相手の金に守られた角を歩で取る手は、取り返されて損になる可能性が高くても、「角を取る手」として最優先で読まれます。取り合いの損得を計算するSEEを入れればこの粗さは減りますが、計算コストと学習量が増えるため、次回検討に回しました。</p>
+        <ul>
+          <li>王手優先・killer手・history・SEEは未導入。次に並び替えを磨くなら、この順に1つずつ測る候補になります。</li>
+          <li>予備手（深さ1の根候補が1つも評価完了しないまま停止したときに使う手）は、生成順の最初の合法手のままで、並び替えの対象外です。通常の予算では起きないため、と記録されています。</li>
+          <li>深さ上限5〜6の追加は、並び替えの測定後に別途計画します。速くなった分、読み切れる深さが上がるかどうかが次の問いです。</li>
+          <li>要との対局確認は2026年12月19日に行いました。要が先手で最強の AlphaBeta4Lv1Ordered と対局し（10分＋10秒秒読み）、55手で要が勝ちました（エンジン投了）。要の評価は「弱い・不自然」で、最初は自然だったものの10手目あたりから不自然さを感じたとのことです。測定では強くなっていても、成功条件の(b)「要が強さ・自然さを感じる」は未達成でした。</li>
+        </ul>
+        <p>理解確認の全章完了と、この対局確認の記録をもって、手の並び替えのラウンドは完全に終了しました。次の段階（深さ上限5〜6を測るか、Lv2〜Lv5の技法へ進むか）は未決定で、要の反応を踏まえて判断します。</p>
+        <div class="qbox">
+          <h3>理解確認 — 第6章</h3>
+          <ol>
+            <li>第3章で見たkeyの要素に照らして、守られた角を歩で取る手が過大に優先されるのは、keyの何を見ていないためか説明してください。</li>
+            <li>次に深さ上限5〜6を測るとしたら、何を揃えて、何を比べますか。</li>
+          </ol>
+          <p class="how">回答はチャットで1問ずつどうぞ。</p>
+        </div>
+      </section>
+      <section class="chapter" id="b2-final">
+        <div class="ch-no">総合 <span class="badge done">完了</span></div>
+        <h2>全体像に対する理解確認</h2>
+        <p>章ごとの問いに加えて、変更全体を自分の言葉で説明できるかを確認します。第1問は2026年12月17日に、残りの問いも含めて全問回答済みで、理解確認は全章完了しました（7/7）。</p>
+        <div class="answered">
+          <p><span class="who">第1問（回答済み）</span>　並び替えで固定深さのスコアが変わらないのはなぜか。また、それでも対局で強さが変わりうるのはなぜか。</p>
+          <p><b>本人の回答：</b>「評価のロジックは変わってないから、並び替えをすることによってその深さの探索が打ち切りになりづらくなることによって、より良い手を選びやすくなるから」</p>
+          <p><b>補足（回答とは区別して記録）：</b>方向は合っています。言葉を精密にすると、打ち切りには2種類あります。枝刈りの打ち切りは並び替えで増え（読まなくてよい枝を早く省略できる）、時間切れの打ち切りは減ります（その深さを読み切りやすくなる）。「打ち切りになりづらくなる」は後者の意味で正しく、より良い手を選びやすくなるのは、読み切れた深さの結果を使える場面と、途中採用でも先に良い手を読んでいる分だけ質が上がるためです。</p>
+        </div>
+        <div class="qbox">
+          <h3>理解確認 — 総合</h3>
+          <ol start="2">
+            <li>今回の変更全体を、入力（合法手の列）から出力（選ばれる手）までの流れとして、3〜4文で説明してください。</li>
+            <li>要との対局では、今回の採用で何が変わりますか。ShogiHomeの初期選択と最強の方式の両方に触れてください。</li>
+            <li>この変更が「強くなった」と言える根拠を、固定局面測定と対局測定の両方から述べてください。逆に、まだ言えないことは何ですか。</li>
+          </ol>
+          <p class="how">全問回答済みです。これで理解確認は全章完了（7/7）となり、手の並び替えのラウンドは終了しました。</p>
+        </div>
+        <a class="backlink" href="#index">← インデックスに戻る</a>
+      </section>
+    </article>
+  </div>
+  <footer>教科書 第2冊「手の並び替え」 — 出典：kaname-shogi ブランチ <code>codex/move-ordering-lv1</code>（<code>kaname_shogi/search/shogi.py</code>、<code>kaname_shogi/search/core.py</code>、<code>docs/learning/move-ordering.md</code>、<code>docs/methods.md</code>）。mainへ統合済みで、ShogiHomeの初期選択はAlphaBeta4Lv1、最強はAlphaBeta4Lv1Orderedです。</footer>
+</main>
+
+<script>
+/* ---------- routing & table of contents ---------- */
+(function(){
+  var views={
+    index:document.getElementById('view-index'),
+    book:document.getElementById('view-book'),
+    book2:document.getElementById('view-book2')
+  };
+  var tabs={
+    index:document.getElementById('tab-index'),
+    book:document.getElementById('tab-book'),
+    book2:document.getElementById('tab-book2')
+  };
+  function show(name){
+    Object.keys(views).forEach(function(k){
+      views[k].hidden=(k!==name);
+      if(k===name){tabs[k].setAttribute('aria-current','page');}
+      else{tabs[k].removeAttribute('aria-current');}
+    });
+  }
+  function gotoHash(h){
+    if(location.hash==='#'+h){route();}
+    else{location.hash=h;}
+  }
+  function route(){
+    var h=location.hash.replace('#','');
+    if(h==='lv1'){
+      show('book');window.scrollTo({top:0,behavior:'instant'});
+    }else if(/^ch[1-6]$/.test(h)){
+      show('book');
+      var el=document.getElementById(h);
+      if(el){el.scrollIntoView({behavior:'instant',block:'start'});}
+    }else if(h==='b2'){
+      show('book2');window.scrollTo({top:0,behavior:'instant'});
+    }else if(/^b2-(ch[1-6]|final)$/.test(h)){
+      show('book2');
+      var el2=document.getElementById(h);
+      if(el2){el2.scrollIntoView({behavior:'instant',block:'start'});}
+    }else{
+      show('index');
+      if(h==='index'||h===''){window.scrollTo({top:0,behavior:'instant'});}
+    }
+  }
+  tabs.index.addEventListener('click',function(){gotoHash('index');});
+  tabs.book.addEventListener('click',function(){gotoHash('lv1');});
+  tabs.book2.addEventListener('click',function(){gotoHash('b2');});
+  window.addEventListener('hashchange',route);
+
+  /* Collapsible TOCs (both books start folded so prose/code get full width) */
+  document.querySelectorAll('.book').forEach(function(book){
+    var toggle=book.querySelector('.toc-toggle');
+    var list=book.querySelector('.toc ol');
+    if(!toggle||!list){return;}
+    function setToc(open){
+      book.classList.toggle('toc-open',open);
+      list.hidden=!open;
+      toggle.setAttribute('aria-expanded',open?'true':'false');
+    }
+    toggle.addEventListener('click',function(){
+      setToc(toggle.getAttribute('aria-expanded')!=='true');
+    });
+    list.addEventListener('click',function(e){
+      if(e.target.closest('a')&&window.innerWidth<=820){setToc(false);}
+    });
+  });
+
+  route();
+})();
+
+/* ---------- steppers (book 2, ch3/ch4) ---------- */
+(function(){
+  function esc(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  /* Shared dock: variables + explanation + playback controls float at
+     the bottom of the screen while the stage is in view. */
+  function createStepper(stage,label,render){
+    var dock=stage.querySelector('.stepper-dock');
+    var placeholder=document.createElement('div');
+    placeholder.className='dock-placeholder';
+    placeholder.setAttribute('aria-hidden','true');
+    stage.insertBefore(placeholder,dock);
+    var dockTicking=false;
+    function updateDock(){
+      dockTicking=false;
+      var rect=stage.getBoundingClientRect();
+      var dockH=dock.offsetHeight;
+      var vh=window.innerHeight;
+      /* Float while the stage bottom is still below the fold — the
+         range where the old sticky dock used to engage. When the whole
+         stage fits in the viewport sticky never engages at all, so in
+         that case float once the stage top has scrolled up under the
+         nav, while a good part of the stage is still on screen. */
+      var fits=rect.height<=vh;
+      var floating=(rect.top<=vh-dockH-12&&rect.bottom>=vh-12)||
+        (fits&&rect.top<76&&rect.bottom>=dockH+72);
+      /* Tall stage: leaving the floating range means the dock's natural
+         spot has reached the fold, so it simply settles back there.
+         Fitted stage scrolled almost past: the natural spot is up near
+         the nav, so park (fade out) rather than jump back there. */
+      var parked=!floating&&fits&&rect.top<76&&rect.bottom>0&&
+        rect.bottom<dockH+72;
+      if(floating||parked){
+        placeholder.style.height=dockH+'px';
+        placeholder.classList.add('on');
+        dock.style.left=(rect.left+17)+'px';
+        dock.style.width=(rect.width-34)+'px';
+        dock.classList.add('floating');
+        dock.classList.toggle('parked',parked);
+      }else{
+        placeholder.classList.remove('on');
+        dock.classList.remove('floating');
+        dock.classList.remove('parked');
+        dock.style.left='';
+        dock.style.width='';
+      }
+    }
+    function requestDockUpdate(){
+      if(dockTicking){return;}
+      dockTicking=true;
+      window.requestAnimationFrame(updateDock);
+    }
+    window.addEventListener('scroll',requestDockUpdate,{passive:true});
+    window.addEventListener('resize',requestDockUpdate);
+    if(window.visualViewport){
+      window.visualViewport.addEventListener('resize',requestDockUpdate);
+    }
+    /* TOC open/close and tab switches change the stage geometry without
+       a scroll or resize event. */
+    document.addEventListener('click',function(){
+      window.requestAnimationFrame(requestDockUpdate);
+    });
+    var varsEl=stage.querySelector('.js-vars');
+    var noteEl=stage.querySelector('.js-note');
+    var detailEl=stage.querySelector('.js-dock-detail');
+    var dockToggle=stage.querySelector('.js-dock-toggle');
+    var btnReset=stage.querySelector('.js-reset');
+    var btnPrev=stage.querySelector('.js-prev');
+    var btnPlay=stage.querySelector('.js-play');
+    var btnNext=stage.querySelector('.js-next');
+    var slider=stage.querySelector('.js-slider');
+    var progressEl=stage.querySelector('.js-progress');
+    var steps=[],idx=0,playing=false,timer=null;
+
+    function renderVars(vars){
+      if(!vars.length){
+        varsEl.innerHTML='<span class="vempty">変数はまだありません</span>';
+        return;
+      }
+      varsEl.innerHTML=vars.map(function(v){
+        return '<span class="varchip'+(v[2]?' changed':'')+'"><b>'+esc(v[0])+'</b> = '+esc(v[1])+'</span>';
+      }).join('');
+    }
+    function show(){
+      var step=steps[idx];
+      render(step);
+      renderVars(step.vars);
+      noteEl.innerHTML=step.note;
+      slider.max=String(steps.length-1);
+      slider.value=String(idx);
+      progressEl.textContent=(idx+1)+' / '+steps.length+' ステップ';
+      btnPrev.disabled=(idx===0);
+      btnNext.disabled=(idx===steps.length-1);
+      btnPlay.textContent=playing?'一時停止':'再生';
+      btnPlay.setAttribute('aria-label',label+(playing?'を一時停止':'を再生'));
+      /* Explanation length changes the dock height; keep the floating
+         dock and its placeholder in sync. */
+      requestDockUpdate();
+    }
+    function stop(){
+      playing=false;
+      if(timer){clearInterval(timer);timer=null;}
+    }
+    btnReset.addEventListener('click',function(){stop();idx=0;show();});
+    btnPrev.addEventListener('click',function(){stop();idx=Math.max(0,idx-1);show();});
+    btnNext.addEventListener('click',function(){stop();idx=Math.min(steps.length-1,idx+1);show();});
+    slider.addEventListener('input',function(){stop();idx=Number(slider.value);show();});
+    btnPlay.addEventListener('click',function(){
+      if(playing){stop();show();return;}
+      if(idx>=steps.length-1){idx=0;}
+      playing=true;
+      timer=setInterval(function(){
+        if(idx>=steps.length-1){stop();show();return;}
+        idx+=1;
+        if(idx>=steps.length-1){stop();}
+        show();
+      },1500);
+      show();
+    });
+    dockToggle.addEventListener('click',function(){
+      var open=detailEl.hidden;
+      detailEl.hidden=!open;
+      dockToggle.setAttribute('aria-expanded',open?'true':'false');
+      dockToggle.setAttribute('aria-label',label+'の変数と解説を'+(open?'畳む':'開く'));
+      dockToggle.textContent=open?'▾ 畳む':'▸ 開く';
+    });
+    return {
+      setSteps:function(next){stop();steps=next;idx=0;show();}
+    };
+  }
+
+  function renderCode(el,lines,nowLines){
+    var indents=lines.filter(function(l){return l[1].trim();})
+      .map(function(l){var m=l[1].match(/^ */);return m?m[0].length:0;});
+    var base=Math.min.apply(null,indents);
+    el.innerHTML=lines.map(function(l){
+      var now=nowLines.indexOf(l[0])>=0;
+      return '<div class="codeline'+(now?' now':'')+'"><span class="ln">'+l[0]+'</span><span>'+esc(l[1].slice(base))+'</span></div>';
+    }).join('');
+  }
+
+  /* ----- order_moves stepper (ch3) ----- */
+  var ORDER_CODE=[
+    [67,"    def key(move: Move) -> tuple[int, int, int, int]:"],
+    [68,"        if isinstance(move, BoardMove):"],
+    [69,"            captured = position.board.piece_at(move.destination)"],
+    [70,"            if captured is not None:"],
+    [71,"                attacker = position.board.piece_at(move.source)"],
+    [72,"                attacker_value = ("],
+    [73,"                    _ordering_value(attacker.piece_type) if attacker is not None else 0"],
+    [74,"                )"],
+    [75,"                return ("],
+    [76,"                    0,"],
+    [77,"                    -_ordering_value(captured.piece_type),"],
+    [78,"                    attacker_value,"],
+    [79,"                    0 if move.promote else 1,"],
+    [80,"                )"],
+    [81,"            if move.promote:"],
+    [82,"                return (1, 0, 0, 0)"],
+    [83,"        return (2, 0, 0, 0)"],
+    [84,""],
+    [85,"    return tuple(sorted(moves, key=key))"]
+  ];
+
+  var MOVES=[
+    {label:"７六歩",desc:"静かな盤上移動",board:true,captured:null,capturedVal:0,attacker:"歩",attackerVal:1,promote:false},
+    {label:"歩で銀を取る",desc:"取る駒：銀（価値8）／取る側：歩（価値1）",board:true,captured:"銀",capturedVal:8,attacker:"歩",attackerVal:1,promote:false},
+    {label:"飛で歩を取る",desc:"取る駒：歩（価値1）／取る側：飛（価値15）",board:true,captured:"歩",capturedVal:1,attacker:"飛",attackerVal:15,promote:false},
+    {label:"角成（取らない）",desc:"駒を取らない成り",board:true,captured:null,capturedVal:0,attacker:"角",attackerVal:13,promote:true},
+    {label:"銀で角を取る",desc:"取る駒：角（価値13）／取る側：銀（価値8）",board:true,captured:"角",capturedVal:13,attacker:"銀",attackerVal:8,promote:false},
+    {label:"歩で角を取って成る",desc:"取る駒：角（価値13）／取る側：歩（価値1）／成り",board:true,captured:"角",capturedVal:13,attacker:"歩",attackerVal:1,promote:true},
+    {label:"金打ち",desc:"持ち駒を打つ手",board:false,captured:null,capturedVal:0,attacker:null,attackerVal:0,promote:false},
+    {label:"歩で角を取る（成らない）",desc:"取る駒：角（価値13）／取る側：歩（価値1）",board:true,captured:"角",capturedVal:13,attacker:"歩",attackerVal:1,promote:false}
+  ];
+
+  function keyOf(m){
+    if(m.board&&m.captured){return [0,-m.capturedVal,m.attackerVal,m.promote?0:1];}
+    if(m.board&&m.promote){return [1,0,0,0];}
+    return [2,0,0,0];
+  }
+  function keyText(k){return '('+k.join(', ')+')';}
+
+  function buildOrderSteps(){
+    var steps=[];
+    var keys=MOVES.map(function(){return null;});
+    var genOrder=MOVES.map(function(_,i){return i;});
+    function snap(lines,note,vars,current,order,sorted){
+      steps.push({lines:lines,note:note,vars:vars,current:current,
+        keys:keys.slice(),order:(order||genOrder).slice(),sorted:!!sorted});
+    }
+    snap([67],
+      "手の例8つについて、各手の <b>key</b>（4つ組の数値）を計算します。keyが小さい手ほど先に読まれます。まだ並び替えは起きていません。",
+      [["moves","8手"],["key","未計算"]],-1);
+    MOVES.forEach(function(m,i){
+      if(!m.board){
+        snap([68],
+          "<b>"+m.label+"</b>：駒打ちは <code>BoardMove</code>（盤上の駒を動かす手）ではないので、68行目の分岐に入りません。",
+          [["move",m.label,true],["isinstance(move, BoardMove)","False"]],i);
+        keys[i]=keyOf(m);
+        snap([83],
+          "そのまま83行目で <b>key = (2, 0, 0, 0)</b>。カテゴリ2（その他）です。駒打ちは成りも駒取りもないので、ここに落ちます。",
+          [["move",m.label],["key",keyText(keys[i]),true]],i);
+        return;
+      }
+      snap([68,69],
+        "<b>"+m.label+"</b>：盤上の手なので分岐に入り、移動先のマスにある駒 <code>captured</code> を調べます。",
+        [["move",m.label,true],["isinstance(move, BoardMove)","True"]],i);
+      if(m.captured){
+        snap([70],
+          "移動先に相手の<b>"+m.captured+"</b>があります。駒取りの手です。",
+          [["move",m.label],["captured",m.captured+"（価値"+m.capturedVal+"）",true]],i);
+        snap([71,72,73,74],
+          "取る側の駒は<b>"+m.attacker+"</b>で、<code>attacker_value = "+m.attackerVal+"</code>。参考値は駒得評価と同じ表から引きます。",
+          [["move",m.label],["captured",m.captured+"（価値"+m.capturedVal+"）"],["attacker_value",String(m.attackerVal),true]],i);
+        keys[i]=keyOf(m);
+        snap([75,76,77,78,79,80],
+          "<b>key = "+keyText(keys[i])+"</b>。先頭の0が駒取りカテゴリ、2要素目は取る駒の価値にマイナスを付けたもの（高い駒を取る手ほど小さくなる）、3要素目は取る側の価値、4要素目は成る手が0・成らない手が1です。",
+          [["move",m.label],["key",keyText(keys[i]),true]],i);
+      }else if(m.promote){
+        snap([70],
+          "移動先に駒はありません。駒取りではありません。",
+          [["move",m.label],["captured","None",true]],i);
+        keys[i]=keyOf(m);
+        snap([81,82],
+          "成る手なので81行目の分岐に入り、<b>key = (1, 0, 0, 0)</b>。カテゴリ1で、駒取りの次、静かな手より前に読まれます。",
+          [["move",m.label],["captured","None"],["key",keyText(keys[i]),true]],i);
+      }else{
+        snap([70],
+          "移動先に駒はありません。駒取りではありません。",
+          [["move",m.label],["captured","None",true]],i);
+        keys[i]=keyOf(m);
+        snap([81,83],
+          "成る手でもないので、83行目で <b>key = (2, 0, 0, 0)</b>。カテゴリ2（その他）です。",
+          [["move",m.label],["captured","None"],["key",keyText(keys[i]),true]],i);
+      }
+    });
+    var sortedOrder=genOrder.slice().sort(function(a,b){
+      var ka=keyOf(MOVES[a]),kb=keyOf(MOVES[b]);
+      for(var j=0;j<4;j++){
+        var diff=ka[j]-kb[j];
+        if(diff!==0){return diff;}
+      }
+      return a-b;
+    });
+    snap([85],
+      "全ての手のkeyが揃いました。85行目の <code>sorted(moves, key=key)</code> が、keyの小さい順に並び替えます。タプルは先頭の要素から比べるので、まずカテゴリ、次に取る駒の価値、という順に効きます。",
+      [["moves","8手"],["sorted","実行直前",true]],-1);
+    snap([85],
+      "並び替え完了。<b>歩で角を取って成る</b>が先頭です。同点の「７六歩」と「金打ち」（どちらも (2, 0, 0, 0)）は、生成順の相対順のまま並んでいます。これが安定ソートの性質です。この順序で探索本体が手を読みます。",
+      [["moves","並び替え済み",true],["先頭",MOVES[sortedOrder[0]].label]],-1,sortedOrder,true);
+    return steps;
+  }
+
+  var orderStage=document.getElementById('stage-order');
+  if(orderStage){
+    var orderLabel=orderStage.querySelector('.js-list-label');
+    var orderList=orderStage.querySelector('.js-movelist');
+    var orderCode=orderStage.querySelector('.js-code');
+    var orderStepper=createStepper(orderStage,'order_moves のステップ実行',function(step){
+      orderLabel.textContent=step.sorted?'手の列（並び替え後：読む順）':'手の列（生成順）';
+      orderList.innerHTML=step.order.map(function(mi,pos){
+        var m=MOVES[mi],k=step.keys[mi];
+        var cls='movecard'+(mi===step.current?' current':'')+
+          (k&&mi!==step.current?' done':'')+(step.sorted?' final':'');
+        return '<div class="'+cls+'"><span class="rank">'+(pos+1)+'</span>'+
+          '<span class="mv">'+esc(m.label)+'</span>'+
+          (k?'<span class="keybadge">'+esc(keyText(k))+'</span>':'')+
+          '<span class="desc">'+esc(m.desc)+'</span></div>';
+      }).join('');
+      renderCode(orderCode,ORDER_CODE,step.lines);
+    });
+    orderStepper.setSteps(buildOrderSteps());
+  }
+
+  /* ----- alpha-beta demo (ch4) ----- */
+  var AB_CODE=[
+    [163,"            if best is None or (value > best if inspected.maximizing else value < best):"],
+    [164,"                best, selected = value, move"],
+    [165,"            if stopped := interrupted():"],
+    [166,"                return partial(stopped)"],
+    [167,"            if pruning:"],
+    [168,"                if inspected.maximizing:"],
+    [169,"                    lower = best if lower is None else max(lower, best)"],
+    [170,"                else:"],
+    [171,"                    upper = best if upper is None else min(upper, best)"],
+    [172,"                if lower is not None and upper is not None and lower >= upper:"],
+    [173,"                    break"]
+  ];
+  var CANDS={A:[3,5,4],B:[2,9,1],C:[6,7,8]};
+
+  function countLeaves(order){
+    var lower=null,total=0;
+    order.forEach(function(name){
+      var upper=null;
+      for(var j=0;j<CANDS[name].length;j++){
+        total++;
+        upper=(upper===null)?CANDS[name][j]:Math.min(upper,CANDS[name][j]);
+        if(lower!==null&&lower>=upper){break;}
+      }
+      if(upper!==null&&(lower===null||upper>lower)){lower=upper;}
+    });
+    return total;
+  }
+
+  function buildAbSteps(order){
+    var steps=[];
+    var leafState={A:['unvisited','unvisited','unvisited'],
+                   B:['unvisited','unvisited','unvisited'],
+                   C:['unvisited','unvisited','unvisited']};
+    var results={};
+    var visited=0,lower=null,rootBest=null,rootMove=null;
+    function snap(lines,note,vars,currentGroup){
+      steps.push({lines:lines,note:note,vars:vars,currentGroup:currentGroup,
+        leafState:JSON.parse(JSON.stringify(leafState)),
+        results:Object.assign({},results),
+        visited:visited,lower:lower,rootMove:rootMove,order:order.slice()});
+    }
+    var orderText=order.map(function(n){return '手'+n;}).join(' → ');
+    snap([],
+      "読む順序は <b>"+orderText+"</b> です。相手は小さい評価値を、自分は大きい評価値を選びます。最善は手C（値6）です。葉を何枚読むか数えてください。",
+      [["lower","未設定"],["読んだ葉","0枚"]],null);
+    order.forEach(function(name){
+      var upper=null,oppBest=null,pruned=false;
+      snap([],
+        "<b>手"+name+"</b> を読みます。相手番の局面なので、相手の応手のうち一番小さい値を探します。"+
+        (lower===null
+          ? "まだ <code>lower</code>（確保済みの値）はありません。"
+          : "現在の <code>lower</code> は "+lower+" です。これ以下しか望めないと分かった時点で打ち切れます。"),
+        [["候補","手"+name,true],
+         ["lower",lower===null?"未設定":String(lower)],
+         ["upper","未設定"]],name);
+      var leaves=CANDS[name];
+      for(var j=0;j<leaves.length;j++){
+        var v=leaves[j];
+        leafState[name][j]='current';
+        visited++;
+        var improved=(oppBest===null||v<oppBest);
+        if(improved){oppBest=v;}
+        upper=(upper===null)?v:Math.min(upper,v);
+        snap([163,164],
+          "相手の応手"+(j+1)+"の評価値は <b>"+v+"</b>。"+
+          (improved
+            ? "相手にとって今までで一番小さいので、相手番の <code>best</code> が "+v+" になります。"
+            : "相手の <code>best</code>（"+oppBest+"）より大きいので、相手はこの応手を選びません。"),
+          [["候補","手"+name],["value",String(v),true],
+           ["相手のbest",String(oppBest)],["読んだ葉",visited+"枚"]],name);
+        leafState[name][j]='visited';
+        if(lower!==null&&lower>=upper){
+          pruned=true;
+          for(var k=j+1;k<leaves.length;k++){leafState[name][k]='skipped';}
+          snap([167,170,171,172,173],
+            "<code>upper</code> が "+upper+" になり、<code>lower</code>（"+lower+"）以上ではなくなりました。手"+name+"は確保済みの値に届かないので、残りの応手は読まずに <b>break</b> します。これが枝刈りです。",
+            [["lower",String(lower)],["upper",String(upper),true],
+             ["lower >= upper","True"],["読んだ葉",visited+"枚"]],name);
+          break;
+        }
+        snap([167,170,171,172],
+          "<code>upper</code> は "+upper+"。"+
+          (lower===null
+            ? "<code>lower</code> がまだないので打ち切れず、次の応手を読みます。"
+            : "<code>lower</code>（"+lower+"）より大きいので、まだ打ち切れません。次の応手を読みます。"),
+          [["lower",lower===null?"未設定":String(lower)],
+           ["upper",String(upper),true],["読んだ葉",visited+"枚"]],name);
+      }
+      results[name]=pruned?('≤'+upper):String(oppBest);
+      var rootImproved=(rootBest===null||(oppBest!==null&&oppBest>rootBest));
+      if(rootImproved&&!pruned&&oppBest!==null){
+        rootBest=oppBest;rootMove=name;lower=oppBest;
+      }
+      snap([163,164,167,168,169],
+        pruned
+          ? "手"+name+"の値は上限 "+upper+" 以下で、確保済みの手"+rootMove+"（値"+rootBest+"）に届きません。選ぶ手は変わりません。"
+          : "手"+name+"の値が "+oppBest+" と確定しました。"+
+            (rootImproved
+              ? "今までで一番大きいので、選ぶ手は手"+name+"になり、<code>lower</code> が "+lower+" に上がります。"
+              : "確保済みの値 "+rootBest+" を超えないので、選ぶ手は変わりません。"),
+        [["候補","手"+name],["値",results[name]],
+         ["選ぶ手","手"+rootMove],["lower",String(lower),true],
+         ["読んだ葉",visited+"枚"]],name);
+    });
+    var other=countLeaves(order[0]==='C'?['A','B','C']:['C','A','B']);
+    snap([],
+      "結果は<b>手"+rootMove+"（値"+rootBest+"）</b>で、読んだ葉は <b>"+visited+"枚</b>でした。もう一方の順序では "+other+"枚です。結果は同じでも、読む量が変わります。深さが増えるほど、この差は大きくなります。",
+      [["選ぶ手","手"+rootMove,true],["値",String(rootBest)],["読んだ葉",visited+"枚"]],null);
+    return steps;
+  }
+
+  var abStage=document.getElementById('stage-ab');
+  if(abStage){
+    var abTree=abStage.querySelector('.js-tree');
+    var abCounters=abStage.querySelector('.js-counters');
+    var abCode=abStage.querySelector('.js-code');
+    var abStepper=createStepper(abStage,'αβ枝刈りの対比デモ',function(step){
+      abTree.innerHTML=step.order.map(function(name,pos){
+        var leaves=CANDS[name].map(function(v,j){
+          var st=step.leafState[name][j];
+          var sub=(st==='skipped')?'読まない':
+                  (st==='visited')?'読んだ':
+                  (st==='current')?'読んでいる':'未読';
+          return '<div class="leaf '+st+'">'+v+'<small>応手'+(j+1)+'・'+sub+'</small></div>';
+        }).join('');
+        return '<div class="treegroup'+(step.currentGroup===name?' current':'')+'">'+
+          '<div class="ghead"><span class="gname">手'+name+'</span>'+
+          '<span class="gorder">'+(pos+1)+'番目に読む</span>'+
+          (step.results[name]?'<span class="gresult">値 '+esc(step.results[name])+'</span>':'')+
+          '</div><div class="leaves">'+leaves+'</div></div>';
+      }).join('');
+      abCounters.innerHTML=
+        '<span class="varchip"><b>読んだ葉</b> = '+step.visited+'枚</span>'+
+        '<span class="varchip"><b>lower</b> = '+(step.lower===null?'未設定':step.lower)+'</span>'+
+        '<span class="varchip"><b>選ぶ手</b> = '+(step.rootMove?'手'+step.rootMove:'未定')+'</span>';
+      renderCode(abCode,AB_CODE,step.lines);
+    });
+    var modeBtns=abStage.querySelectorAll('.mode-tabs button');
+    function setMode(order){
+      modeBtns.forEach(function(b){
+        b.setAttribute('aria-pressed',b.dataset.order===order.join(',')?'true':'false');
+      });
+      abStepper.setSteps(buildAbSteps(order));
+    }
+    modeBtns.forEach(function(b){
+      b.addEventListener('click',function(){setMode(b.dataset.order.split(','));});
+    });
+    setMode(['C','A','B']);
+  }
+})();
+
+</script>
+</body>
+</html>
