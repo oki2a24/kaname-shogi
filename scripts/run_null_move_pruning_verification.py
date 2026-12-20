@@ -33,6 +33,8 @@ SCREENING_SEED_BASE = 2026122600
 SCREENING_GATE = 0.35
 MAIN_PAIRS = 100
 MAIN_SEED_BASE = 2026122700
+# 2026-12-20 本判定途中で並列4から8へ変更（スループット変更のみ）。
+WORKERS = 8
 
 
 def _write_state(summaries: list[dict[str, object]], status: str) -> None:
@@ -69,6 +71,7 @@ def main() -> int:
         pairs=SCREENING_PAIRS,
         seed_base=SCREENING_SEED_BASE,
         output_path=OUTPUT_DIR / "screening.jsonl",
+        workers=WORKERS,
     )
     summaries.append({"phase": "screening", **screening})
     _write_state(summaries, "screening-done")
@@ -90,6 +93,7 @@ def main() -> int:
         pairs=MAIN_PAIRS,
         seed_base=MAIN_SEED_BASE,
         output_path=OUTPUT_DIR / "main.jsonl",
+        workers=WORKERS,
         batch_pairs=10,
         early_stop=True,
     )
