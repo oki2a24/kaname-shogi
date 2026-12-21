@@ -132,7 +132,10 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
                 candidate_side: MoveSelectionPolicy[str(task["candidate_policy"])],
                 opponent_side: MoveSelectionPolicy[str(task["opponent_policy"])],
             },
-            clock_settings=CLOCK_SETTINGS,
+            clock_settings=CliClockSettings(
+                int(str(task.get("initial_time_ms", CLOCK_SETTINGS.initial_time_ms))),
+                int(str(task.get("byoyomi_ms", CLOCK_SETTINGS.byoyomi_ms))),
+            ),
             event_sink=events.append,
             opening_random_plies=OPENING_RANDOM_PLIES,
         )
@@ -191,8 +194,13 @@ def _expected_tasks(
     opponent_policy: MoveSelectionPolicy,
     pairs: int,
     seed_base: int,
+    clock_settings: CliClockSettings = CLOCK_SETTINGS,
 ) -> list[dict[str, object]]:
-    """カードの全予定局を組順に返す読み取り操作。"""
+    """カードの全予定局を組順に返す読み取り操作。
+
+    時計設定も各局へ記録し、短時間選別と実戦条件の本判定を
+    結果ファイル上で取り違えないようにする。
+    """
     tasks: list[dict[str, object]] = []
     for pair_index in range(pairs):
         for candidate_side in ("sente", "gote"):
@@ -205,6 +213,8 @@ def _expected_tasks(
                     "candidate_side": candidate_side,
                     "candidate_policy": candidate_policy.name,
                     "opponent_policy": opponent_policy.name,
+                    "initial_time_ms": clock_settings.initial_time_ms,
+                    "byoyomi_ms": clock_settings.byoyomi_ms,
                 }
             )
     return tasks
@@ -251,6 +261,13 @@ def _load_done(
         ):
             if record.get(key) != task[key]:
                 raise ValueError(f"結果の条件が予定と一致しません: {game_id} {key}")
+        # 時計欄のない旧結果は既定条件（1分＋秒読み10秒）として照合する。
+        if (
+            record.get("initial_time_ms", CLOCK_SETTINGS.initial_time_ms)
+            != task["initial_time_ms"]
+            or record.get("byoyomi_ms", CLOCK_SETTINGS.byoyomi_ms) != task["byoyomi_ms"]
+        ):
+            raise ValueError(f"結果の条件が予定と一致しません: {game_id} clock")
         if record.get("outcome") not in ("win", "draw", "loss", "invalid", "error"):
             raise ValueError(f"結果のoutcomeが不正です: {game_id}")
         done[game_id] = record
@@ -277,6 +294,7 @@ def run_card(
     workers: int = WORKERS,
     batch_pairs: int = 10,
     early_stop: bool = False,
+    clock_settings: CliClockSettings = CLOCK_SETTINGS,
 ) -> dict[str, object]:
     """先後交換ペアの対局カードを実行し、結果を逐次保存する操作。
 
@@ -284,7 +302,9 @@ def run_card(
     pairsは組数（局数は2倍）、seed_baseは組seedの開始値、
     output_pathは結果JSON Linesの保存先（既存分は検証して再開する）、
     workersは並列数、batch_pairsは早期終了判定の区切り組数、
-    early_stopはSPRT証拠ラインで止めるかどうか。
+    early_stopはSPRT証拠ラインで止めるかどうか。clock_settingsは
+    対局時計で、既定は実戦条件の1分＋秒読み10秒。短時間選別では
+    宣言した時計を明示して渡す。
     戻り値: 勝敗数・得点率・LLR・所要秒・判定を含む要約辞書。
     副作用: 対局を実行し、結果をoutput_pathへ追記する（fsync付き）。
     前提: 同じseedの組では先後を入れ替えた2局を行い、序盤の偏りを消す。
@@ -295,7 +315,12 @@ def run_card(
         raise ValueError("pairs・workers・batch_pairsは正の整数が必要です")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     expected = _expected_tasks(
-        card_name, candidate_policy, opponent_policy, pairs, seed_base
+        card_name,
+        candidate_policy,
+        opponent_policy,
+        pairs,
+        seed_base,
+        clock_settings=clock_settings,
     )
     done = _load_done(output_path, expected)
 
@@ -359,5 +384,7 @@ def run_card(
         "decision": decision,
         "reasons": reasons,
         "elapsed_seconds": round(time.monotonic() - started, 1),
+        "initial_time_ms": clock_settings.initial_time_ms,
+        "byoyomi_ms": clock_settings.byoyomi_ms,
         "output_path": str(output_path),
     }

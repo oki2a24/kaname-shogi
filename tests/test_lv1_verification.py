@@ -104,6 +104,47 @@ class ClassifyOutcomeTest(unittest.TestCase):
         self.assertEqual(v.WORKERS, 4)
 
 
+class ClockSettingsTest(unittest.TestCase):
+    def test_task_clock_settings_are_passed_to_game(self) -> None:
+        """why: 短時間選別では宣言した時計を各対局へ渡し、既定の
+        1分＋秒読み10秒へ黙って戻らないようにする。"""
+        from unittest.mock import patch
+
+        from kaname_shogi import lv1_verification as v
+        from kaname_shogi.cli_clock import CliClockSettings
+        from kaname_shogi.movegen import MoveSelectionPolicy
+
+        tasks = v._expected_tasks(
+            "screening",
+            MoveSelectionPolicy.TWO_PLY_ALPHA_BETA_LV1,
+            MoveSelectionPolicy.TWO_PLY_MATERIAL,
+            1,
+            123,
+            clock_settings=CliClockSettings(0, 5_000),
+        )
+        self.assertEqual(tasks[0]["initial_time_ms"], 0)
+        self.assertEqual(tasks[0]["byoyomi_ms"], 5_000)
+        captured = {}
+
+        def fake_run_game(*, clock_settings, event_sink, **_kwargs):
+            captured["clock_settings"] = clock_settings
+            event_sink(
+                {
+                    "event": "game_end",
+                    "status": "completed",
+                    "reason": "checkmate",
+                    "winner": "sente",
+                    "ply": 1,
+                }
+            )
+
+        with patch.object(v, "run_game", side_effect=fake_run_game):
+            record = v._play_one_game(tasks[0])
+        self.assertEqual(captured["clock_settings"], CliClockSettings(0, 5_000))
+        self.assertEqual(record["initial_time_ms"], 0)
+        self.assertEqual(record["byoyomi_ms"], 5_000)
+
+
 class CandidateAggregationTest(unittest.TestCase):
     def test_candidate_move_sources_and_depths_are_counted(self) -> None:
         """候補側の手の出所と完了深さ内訳を集計することを確認する。
