@@ -419,11 +419,13 @@ def _opponent_side(side: Side) -> Side:
 
 
 def _find_king_square(board: Board, side: Side) -> Square | None:
-    """指定側の玉のマスを探し、なければNoneを返す非公開の読み取り操作。"""
-    for square in _BOARD_SQUARES:
-        if board.piece_at(square) == Piece(PieceType.KING, side):
-            return square
-    return None
+    """指定側の玉のマスを返し、なければNoneを返す非公開の読み取り操作。
+
+    玉位置はBoardが配置変更へ追随させて保持しているため、盤面全体の
+    走査はしない。王手判定は合法手生成の中で繰り返し呼ばれるので、
+    ここでの走査が探索時間の大きな部分を占めていた。
+    """
+    return board.king_square(side)
 
 
 def is_in_check(board: Board, side: Side) -> bool:

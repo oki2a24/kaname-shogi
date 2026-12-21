@@ -138,6 +138,95 @@ class BoardTests(unittest.TestCase):
         first.set_piece(square, Piece(PieceType.PAWN, Side.SENTE))
         self.assertIsNone(second.piece_at(square))
 
+    def test_king_square_is_none_without_kings(self):
+        """玉がない盤では両側ともking_squareがNoneを返す。
+
+        王手判定が玉なし部分局面をFalseとする既存の契約を保つため、
+        キャッシュ導入後も「玉なし」を同じ形で表せることを検出する。
+        """
+        board = Board()
+        board.set_piece(Square(5, 5), Piece(PieceType.PAWN, Side.SENTE))
+        self.assertIsNone(board.king_square(Side.SENTE))
+        self.assertIsNone(board.king_square(Side.GOTE))
+
+    def test_king_square_tracks_placement_and_movement(self):
+        """玉の配置と移動（配置と消去の順序によらず）に追随する。
+
+        王手判定のたびの盤面走査をやめる前提として、指し手適用が
+        移動先への配置と移動元への消去のどちらを先に行っても、
+        玉位置が現在の配置と一致し続けることを検出する。
+        """
+        board = Board()
+        sente_king = Piece(PieceType.KING, Side.SENTE)
+        gote_king = Piece(PieceType.KING, Side.GOTE)
+        board.set_piece(Square(5, 9), sente_king)
+        board.set_piece(Square(5, 1), gote_king)
+        self.assertEqual(board.king_square(Side.SENTE), Square(5, 9))
+        self.assertEqual(board.king_square(Side.GOTE), Square(5, 1))
+
+        # 移動先へ置いてから移動元を消す順序。
+        board.set_piece(Square(4, 9), sente_king)
+        board.set_piece(Square(5, 9), None)
+        self.assertEqual(board.king_square(Side.SENTE), Square(4, 9))
+
+        # 移動元を消してから移動先へ置く順序。
+        board.set_piece(Square(5, 1), None)
+        self.assertIsNone(board.king_square(Side.GOTE))
+        board.set_piece(Square(6, 1), gote_king)
+        self.assertEqual(board.king_square(Side.GOTE), Square(6, 1))
+
+    def test_king_square_clears_when_king_square_is_overwritten(self):
+        """玉のマスが別の駒で上書きされたら玉なしになる。
+
+        玉を取る手は合法手生成で除外されるが、配置操作としての
+        上書きで古い玉位置が残ると王手判定が誤るため検出する。
+        """
+        board = Board()
+        board.set_piece(Square(5, 9), Piece(PieceType.KING, Side.SENTE))
+        board.set_piece(Square(5, 9), Piece(PieceType.ROOK, Side.GOTE))
+        self.assertIsNone(board.king_square(Side.SENTE))
+
+        board.set_piece(Square(5, 1), Piece(PieceType.KING, Side.GOTE))
+        board.set_piece(Square(5, 1), Piece(PieceType.KING, Side.SENTE))
+        self.assertIsNone(board.king_square(Side.GOTE))
+        self.assertEqual(board.king_square(Side.SENTE), Square(5, 1))
+
+    def test_king_square_with_multiple_kings_matches_board_scan_order(self):
+        """同側の玉が複数ある部分局面では筋優先の走査で最初の玉を返す。
+
+        従来の盤面走査は筋1から順に探して最初の玉を返していた。
+        キャッシュ化でこの振る舞いが変わると、部分局面を使う
+        既存テストや診断の結果が変わるため検出する。
+        """
+        board = Board()
+        king = Piece(PieceType.KING, Side.SENTE)
+        board.set_piece(Square(5, 9), king)
+        board.set_piece(Square(3, 9), king)
+        self.assertEqual(board.king_square(Side.SENTE), Square(3, 9))
+
+        board.set_piece(Square(3, 9), None)
+        self.assertEqual(board.king_square(Side.SENTE), Square(5, 9))
+
+        board.set_piece(Square(7, 9), king)
+        self.assertEqual(board.king_square(Side.SENTE), Square(5, 9))
+
+    def test_board_copy_king_square_is_independent(self):
+        """複製先で玉を動かしても元の玉位置は変わらない。
+
+        試し指しは複製した局面で行うため、玉位置の保持が
+        複製と元で共有されると本物の局面の王手判定が壊れる。
+        """
+        board = Board()
+        king = Piece(PieceType.KING, Side.SENTE)
+        board.set_piece(Square(5, 9), king)
+        clone = board.copy()
+        self.assertEqual(clone.king_square(Side.SENTE), Square(5, 9))
+
+        clone.set_piece(Square(4, 9), king)
+        clone.set_piece(Square(5, 9), None)
+        self.assertEqual(clone.king_square(Side.SENTE), Square(4, 9))
+        self.assertEqual(board.king_square(Side.SENTE), Square(5, 9))
+
     def test_piece_cannot_change_after_placement(self):
         """配置した駒の駒種と所有者は後から変更できない。
 
