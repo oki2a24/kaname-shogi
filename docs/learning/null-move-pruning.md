@@ -424,3 +424,17 @@ caffeinate -i付きで選別20局を実行した。所要は1,418.8秒だった�
   mainへの統合、pushは行わない。
 - 結果データ: data/null-move-pruning-speedup-screening/ の
   state.json、screening.jsonl。
+
+## 高速化後の実戦条件本判定の開始（2026-12-21）
+
+短時間選別の通過後、本人が実戦条件本判定の実施を判断したため、
+事前宣言どおりの条件で開始する。候補はマージン300ヌルムーブ剪定
+＋高速化試作、相手は高速化試作入りのAlphaBeta4Lv1Orderedで、
+差はヌルムーブ剪定だけである。最大200局（100組、先後交換、
+共通8手ランダム序盤、seed 2026122900から組ごとに+1）、
+持ち時間1分＋秒読み10秒、Mac並列8、caffeinate -i付き。
+20局バッチでSPRT（H0得点率50%、H1 57.5%、境界±ln(19)）を
+確認し、上限到達時は55%以上で強い、50%超55%未満は未判定、
+それ以下は主張しない。実行入口は
+scripts/run_null_move_pruning_speedup_main.py、結果データは
+data/null-move-pruning-speedup-main/ へ保存する。
