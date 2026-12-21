@@ -1738,16 +1738,35 @@ def _legal_moves_controlled(
                     if _first_only:
                         return LegalMovesResult(True, tuple(moves))
 
+    hand = (
+        position.sente_hand
+        if position.side_to_move == Side.SENTE
+        else position.gote_hand
+    )
     for piece_type in _DROP_PIECE_TYPES:
         for file in range(1, 10):
             for rank in range(1, 10):
                 if interrupted():
                     return LegalMovesResult(False, tuple(moves))
+                destination = Square(file, rank)
+                # 持ち駒なし・占有・二歩・行き所なしは、局面をコピーして
+                # 試す前に分かる不可能な駒打ちである。候補の走査順と
+                # 停止確認の位置は保ち、コピーと適用だけを省く。
+                if hand.count(piece_type) == 0:
+                    continue
+                if position.board.piece_at(destination) is not None:
+                    continue
+                if piece_type == BasicPieceType.PAWN and _has_unpromoted_pawn_on_file(
+                    position.board, position.side_to_move, file
+                ):
+                    continue
+                if _has_no_legal_destination(piece_type, position.side_to_move, rank):
+                    continue
                 try:
                     result = _apply_drop_controlled(
                         position.copy(),
                         piece_type,
-                        Square(file, rank),
+                        destination,
                         check_uchi_fuzume=check_uchi_fuzume,
                         control=control,
                         protect_first_legal=(root or protect_first_legal) and not moves,
@@ -1756,7 +1775,7 @@ def _legal_moves_controlled(
                     continue
                 if not result.completed or interrupted():
                     return LegalMovesResult(False, tuple(moves))
-                moves.append(DropMove(piece_type, Square(file, rank)))
+                moves.append(DropMove(piece_type, destination))
                 if _first_only:
                     return LegalMovesResult(True, tuple(moves))
     return LegalMovesResult(True, tuple(moves))
