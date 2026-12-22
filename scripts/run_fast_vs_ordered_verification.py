@@ -196,12 +196,14 @@ def main() -> int:
     print(json.dumps(screening, ensure_ascii=False), flush=True)
 
     if int(str(screening["invalid"])) >= 1:
+        summaries["screening"] = {**screening, "decision": "screening-invalid"}
         _write_state(
             status="screening-invalid", summaries=summaries, estimate=None, final=None
         )
         print("選別で無効局が出たため本判定へ進まず報告する", flush=True)
         return 2
     if int(str(screening["games"])) < SCREENING_GAMES:
+        summaries["screening"] = {**screening, "decision": "screening-incomplete"}
         _write_state(
             status="screening-incomplete",
             summaries=summaries,
@@ -216,12 +218,16 @@ def main() -> int:
         losses=int(str(screening["losses"])),
     )
     if rate <= SCREENING_GATE:
+        summaries["screening"] = {**screening, "decision": "screening-stopped"}
         _write_state(
             status="screening-stopped", summaries=summaries, estimate=None, final=None
         )
         print(f"選別の得点率{rate:.3f}が30%以下のため本判定へ進まない", flush=True)
         return 2
 
+    # 要約内のdecisionは既存adoption_decision（上限55%基準を含む）の
+    # 値でありこの対局では使わないため、宣言基準の結果で置き換える。
+    summaries["screening"] = {**screening, "decision": "screening-passed"}
     # 見込みはsummaryのelapsedではなくJSONL各局の合計から出す。
     # 選別再開時のsummaryは再開した回の壁時間だけを含むためである。
     elapsed_total = screening_elapsed_total(OUTPUT_DIR / "screening.jsonl")
@@ -268,6 +274,7 @@ def main() -> int:
     print(json.dumps(main_summary, ensure_ascii=False), flush=True)
 
     if int(str(main_summary["invalid"])) >= 1:
+        summaries["main"] = {**main_summary, "decision": None}
         _write_state(
             status="main-invalid", summaries=summaries, estimate=estimate, final=None
         )
@@ -281,13 +288,12 @@ def main() -> int:
         cap_reached=int(str(main_summary["games"])) >= MAIN_GAMES,
     )
     if final == "continue":
+        summaries["main"] = {**main_summary, "decision": None}
         _write_state(
             status="main-incomplete", summaries=summaries, estimate=estimate, final=None
         )
         print("本判定が境界にも上限にも到達していないため結論を確定しない", flush=True)
         return 2
-    # 要約内のdecisionは既存adoption_decision（上限55%基準を含む）の
-    # 値でありこの対局では使わないため、宣言基準の最終判定で置き換える。
     summaries["main"] = {**main_summary, "decision": final}
     _write_state(
         status="main-completed", summaries=summaries, estimate=estimate, final=final

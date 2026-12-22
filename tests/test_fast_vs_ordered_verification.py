@@ -148,6 +148,9 @@ class MainFlowTest(unittest.TestCase):
             )
             self.assertEqual(code, 2)
             self.assertEqual(state["status"], "screening-stopped")
+            self.assertEqual(
+                state["summaries"]["screening"]["decision"], "screening-stopped"
+            )
             self.assertEqual(script.run_card.call_count, 1)
             kwargs = script.run_card.call_args.kwargs
             self.assertEqual(kwargs["workers"], 1)
@@ -206,6 +209,13 @@ class MainFlowTest(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(state["status"], "main-completed")
             self.assertEqual(state["final_decision"], "undecided-keep-placement")
+            self.assertEqual(
+                state["summaries"]["screening"]["decision"], "screening-passed"
+            )
+            self.assertEqual(
+                state["summaries"]["main"]["decision"],
+                "undecided-keep-placement",
+            )
             self.assertEqual(state["estimate"]["estimate_gate_applied"], False)
             kwargs = script.run_card.call_args.kwargs
             self.assertEqual(kwargs["workers"], 1)
@@ -232,6 +242,7 @@ class MainFlowTest(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertEqual(state["status"], "main-invalid")
             self.assertIsNone(state["final_decision"])
+            self.assertIsNone(state["summaries"]["main"]["decision"])
 
 
 if __name__ == "__main__":
