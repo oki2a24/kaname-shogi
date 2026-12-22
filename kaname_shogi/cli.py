@@ -69,6 +69,9 @@ _MOVE_SELECTION_POLICY_NAMES = {
     MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP: (
         "探索手数：αβ最大4手＋Lv1手作り評価＋並び替え＋ヌルムーブ剪定"
     ),
+    MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST: (
+        "探索手数：αβ最大4手＋Lv1手作り評価＋並び替え＋高速化"
+    ),
     MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE: (
         "一手評価：駒得＋狙われ駒の枚数（10M+U枚数）"
     ),
@@ -183,7 +186,9 @@ def choose_move_selection_policy(
         ONE_PLY_ALPHA_BETA_LV1・TWO_PLY_ALPHA_BETA_LV1・
         THREE_PLY_ALPHA_BETA_LV1、15なら深さ4・Lv1評価のまま
         駒取り・成り優先の並び替えを加えた
-        FOUR_PLY_ALPHA_BETA_LV1_ORDERED。
+        FOUR_PLY_ALPHA_BETA_LV1_ORDERED、16ならヌルムーブ剪定を加えた
+        FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP、17なら合法手生成の
+        高速化を加えたFOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST。
         Lv1手作り評価は、別プロジェクト shogi-ai-muse
         (https://github.com/oki2a24/shogi-ai-muse) の最弱レベル「Lv1」の
         駒位置テーブル等の手作り評価を取り込んだものである。
@@ -214,6 +219,7 @@ def choose_move_selection_policy(
         "14": MoveSelectionPolicy.THREE_PLY_ALPHA_BETA_LV1,
         "15": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED,
         "16": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP,
+        "17": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST,
     }
     side_prefix = (
         "先手の" if side is Side.SENTE else "後手の" if side is Side.GOTE else ""

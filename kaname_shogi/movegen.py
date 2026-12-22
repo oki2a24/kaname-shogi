@@ -16,7 +16,9 @@ docs/design/14-hand-drops.md。
 """
 
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from enum import Enum, auto
 from functools import partial
@@ -57,6 +59,11 @@ class MoveSelectionPolicy(Enum):
     # （パス剪定）だけを加えた方式。並び替え方式との差を測るため、
     # 深さと評価と並び替えは揃える。
     FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP = auto()
+    # 深さ上限4・Lv1手作り評価・手の並び替えのまま、合法手生成の
+    # 高速化2件（不可能な駒打ち候補の事前除外、玉位置キャッシュ）を
+    # 有効にした方式。AlphaBeta4Lv1Orderedは高速化なしのまま残し、
+    # 高速化だけの差を直接対局で測れるようにする。未測定の候補。
+    FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST = auto()
     MATERIAL_ROOK_MOBILITY = auto()
     MATERIAL_KING_SAFETY_MATERIAL_ONLY = auto()
     MATERIAL_KING_SAFETY = auto()
@@ -92,6 +99,34 @@ _DROP_PIECE_TYPES = (
 _BOARD_SQUARES = tuple(
     Square(file, rank) for file in range(1, 10) for rank in range(1, 10)
 )
+
+# 合法手生成の高速化2件（不可能な駒打ち候補の事前除外と、玉位置
+# キャッシュ参照）の有効・無効。既定は有効で、既存方式と対局進行の
+# 共通処理は従来どおり高速化ありで動く。AlphaBeta4Lv1Orderedの探索
+# だけが範囲を宣言して無効化し、高速化なしの速度を保つ。
+_FAST_MOVEGEN: ContextVar[bool] = ContextVar("kaname_fast_movegen", default=True)
+
+
+@contextmanager
+def fast_movegen_scope(enabled: bool) -> Iterator[None]:
+    """合法手生成の高速化をenabledで使う範囲を宣言する操作。
+
+    引数: enabledは高速化2件を使うならTrue、使わないならFalse。
+    戻り値: 範囲を表すコンテキストマネージャ。
+    副作用: 範囲の中だけ設定を切り替え、抜けるとき（例外時も）
+    元の設定へ戻す。局面は変更しない。
+    前提・設計理由: 設定は実行文脈ごとに保持するため、並列対局の
+    別プロセス・別スレッドへ漏れない。玉位置キャッシュの保持自体は
+    Boardが常に行い、無効時は参照せず盤面走査へ戻るだけなので、
+    範囲をまたいで局面を使っても古い玉位置を読むことはない。
+    """
+    token = _FAST_MOVEGEN.set(enabled)
+    try:
+        yield
+    finally:
+        _FAST_MOVEGEN.reset(token)
+
+
 _RAY_DIRECTIONS = (
     (0, -1),
     (1, -1),
@@ -421,11 +456,19 @@ def _opponent_side(side: Side) -> Side:
 def _find_king_square(board: Board, side: Side) -> Square | None:
     """指定側の玉のマスを返し、なければNoneを返す非公開の読み取り操作。
 
-    玉位置はBoardが配置変更へ追随させて保持しているため、盤面全体の
-    走査はしない。王手判定は合法手生成の中で繰り返し呼ばれるので、
-    ここでの走査が探索時間の大きな部分を占めていた。
+    高速化が有効な範囲では、Boardが配置変更へ追随させて保持している
+    玉位置をそのまま返し、盤面全体の走査はしない。王手判定は合法手
+    生成の中で繰り返し呼ばれるので、ここでの走査が探索時間の大きな
+    部分を占めていた。高速化が無効な範囲（AlphaBeta4Lv1Orderedの
+    探索）では、高速化前のとおり筋優先で盤面を走査して探す。
+    どちらも同側の玉が複数ある部分局面では最初の玉を返す。
     """
-    return board.king_square(side)
+    if _FAST_MOVEGEN.get():
+        return board.king_square(side)
+    for square in _BOARD_SQUARES:
+        if board.piece_at(square) == Piece(PieceType.KING, side):
+            return square
+    return None
 
 
 def is_in_check(board: Board, side: Side) -> bool:
@@ -1752,17 +1795,24 @@ def _legal_moves_controlled(
                     return LegalMovesResult(False, tuple(moves))
                 destination = Square(file, rank)
                 # 持ち駒なし・占有・二歩・行き所なしは、局面をコピーして
-                # 試す前に分かる不可能な駒打ちである。候補の走査順と
-                # 停止確認の位置は保ち、コピーと適用だけを省く。
-                if hand.count(piece_type) == 0:
-                    continue
-                if position.board.piece_at(destination) is not None:
-                    continue
-                if piece_type == BasicPieceType.PAWN and _has_unpromoted_pawn_on_file(
-                    position.board, position.side_to_move, file
+                # 試す前に分かる不可能な駒打ちである。高速化が有効な
+                # 範囲では候補の走査順と停止確認の位置を保ったまま
+                # 事前に除外し、コピーと適用だけを省く。高速化が無効な
+                # 範囲（AlphaBeta4Lv1Orderedの探索）では、高速化前の
+                # とおり全候補をコピーして試す。
+                if _FAST_MOVEGEN.get() and (
+                    hand.count(piece_type) == 0
+                    or position.board.piece_at(destination) is not None
+                    or (
+                        piece_type == BasicPieceType.PAWN
+                        and _has_unpromoted_pawn_on_file(
+                            position.board, position.side_to_move, file
+                        )
+                    )
+                    or _has_no_legal_destination(
+                        piece_type, position.side_to_move, rank
+                    )
                 ):
-                    continue
-                if _has_no_legal_destination(piece_type, position.side_to_move, rank):
                     continue
                 try:
                     result = _apply_drop_controlled(

@@ -52,6 +52,11 @@ _USI_DIFFICULTY_VALUES = {
     "alphabeta4lv1orderednmp": (
         MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP
     ),
+    # AlphaBeta4Lv1OrderedFastは並び替え方式に合法手生成の高速化2件
+    # だけを加えた未測定の候補方式である。Orderedは高速化なしのまま。
+    "alphabeta4lv1orderedfast": (
+        MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST
+    ),
     # 旧設定名を受け入れながら、選択欄はUの集計方法が分かる名称にする。
     "materialundefendedpiece": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
     "materialundefendedpiececount": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
@@ -427,9 +432,13 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
                     # AlphaBeta4Lv1Orderedが53勝3分24敗、得点率0.681で
                     # 採用）の結果に基づく（docs/methods.md）。
                     # GUI初期選択は2番目のAlphaBeta4Lv1になる。
+                    # 未測定の候補（OrderedNmp・OrderedFast）は強さ順に
+                    # 組み込まず、既存順序と初期選択を保つため
+                    # AlphaBeta4Lv1の直後に並べる。
                     "option name Difficulty type combo default Random "
                     "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 "
                     "var AlphaBeta4Lv1OrderedNmp "
+                    "var AlphaBeta4Lv1OrderedFast "
                     "var AlphaBeta2Lv1 "
                     "var AlphaBeta3Lv1 var TwoPlyMaterial "
                     "var AlphaBeta4 "

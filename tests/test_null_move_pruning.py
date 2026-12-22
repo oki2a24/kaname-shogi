@@ -212,6 +212,7 @@ class NmpPolicyTests(unittest.TestCase):
             evaluation="lv1",
             move_ordering=True,
             null_move_pruning=True,
+            fast_movegen=True,
         )
         self.assertIn(move, legal_moves(position))
 
@@ -240,7 +241,8 @@ class NmpPolicyTests(unittest.TestCase):
         )
         self.assertIn(
             "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 "
-            "var AlphaBeta4Lv1OrderedNmp var AlphaBeta2Lv1",
+            "var AlphaBeta4Lv1OrderedNmp var AlphaBeta4Lv1OrderedFast "
+            "var AlphaBeta2Lv1",
             option_line,
         )
 
