@@ -180,10 +180,17 @@ class IterativeDeepeningTests(unittest.TestCase):
             real = module.search
 
             def observed(
-                node, depth, ops, *, preferred_move=None, real=real, calls=calls
+                node,
+                depth,
+                ops,
+                *,
+                preferred_move=None,
+                real=real,
+                calls=calls,
+                **kwargs,
             ):
                 calls.append((depth, preferred_move))
-                return real(node, depth, ops, preferred_move=preferred_move)
+                return real(node, depth, ops, preferred_move=preferred_move, **kwargs)
 
             with (
                 self.subTest(pruning=pruning),

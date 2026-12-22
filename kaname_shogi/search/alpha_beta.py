@@ -1,8 +1,11 @@
 """αβ枝刈り付きの指定深さ探索の入口。"""
 
+from collections.abc import Mapping
+
 from ..search_control import SearchControl
 from . import core
 from .contracts import ControlledSearchOperations, SearchOperations
+from .diagnostics import SearchCounters
 from .result import QuiescenceLimit, SearchInterrupted, SearchResult
 
 
@@ -12,6 +15,11 @@ def search[N, M](
     operations: SearchOperations[N, M],
     *,
     preferred_move: M | None = None,
+    forbid_null_remaining_two: bool = False,
+    response_map: Mapping[M, M] | None = None,
+    collect_responses: dict[M, M] | None = None,
+    counters: SearchCounters | None = None,
+    iteration_depth: int | None = None,
 ) -> SearchResult[M]:
     """局面を指定深さまでαβ探索し、確定した根の値と最初の最善手を返す。
 
@@ -21,7 +29,16 @@ def search[N, M](
     Noneは指定なし。不在なら子を探索せずValueError。子の手順序は変えない。
     """
     return core.search(
-        node, depth, operations, pruning=True, preferred_move=preferred_move
+        node,
+        depth,
+        operations,
+        pruning=True,
+        preferred_move=preferred_move,
+        forbid_null_remaining_two=forbid_null_remaining_two,
+        response_map=response_map,
+        collect_responses=collect_responses,
+        counters=counters,
+        iteration_depth=iteration_depth,
     )
 
 
@@ -32,6 +49,11 @@ def search_controlled[N, M](
     control: SearchControl,
     *,
     preferred_move: M | None = None,
+    forbid_null_remaining_two: bool = False,
+    response_map: Mapping[M, M] | None = None,
+    collect_responses: dict[M, M] | None = None,
+    counters: SearchCounters | None = None,
+    iteration_depth: int | None = None,
 ) -> SearchResult[M] | SearchInterrupted | QuiescenceLimit:
     """指定深さのαβ完了結果、通常中断、静止探索上限未完了を返す同期操作。
 

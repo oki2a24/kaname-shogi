@@ -59,6 +59,13 @@ _USI_DIFFICULTY_VALUES = {
     "alphabeta4lv1orderedfast": (
         MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST
     ),
+    # AlphaBeta4Lv1OrderedFastA2FはFast基盤にA2（深さ3反復では
+    # 残り深さ2のヌルムーブ剪定を禁止）とF（前回反復の応手再利用）を
+    # 加えた未測定の候補方式である。強さ順には組み込まず、
+    # OrderedNmpの直後に置く。初期選択はFastのまま変えない。
+    "alphabeta4lv1orderedfasta2f": (
+        MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F
+    ),
     # 旧設定名を受け入れながら、選択欄はUの集計方法が分かる名称にする。
     "materialundefendedpiece": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
     "materialundefendedpiececount": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
@@ -449,6 +456,7 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
                     "var AlphaBeta4Lv1OrderedFast "
                     "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 "
                     "var AlphaBeta4Lv1OrderedNmp "
+                    "var AlphaBeta4Lv1OrderedFastA2F "
                     "var AlphaBeta2Lv1 "
                     "var AlphaBeta3Lv1 var TwoPlyMaterial "
                     "var AlphaBeta4 "

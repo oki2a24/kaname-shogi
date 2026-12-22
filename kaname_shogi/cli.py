@@ -72,6 +72,9 @@ _MOVE_SELECTION_POLICY_NAMES = {
     MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST: (
         "探索手数：αβ最大4手＋Lv1手作り評価＋並び替え＋高速化"
     ),
+    MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F: (
+        "探索手数：αβ最大4手＋Lv1手作り評価＋並び替え＋高速化＋A2＋F（候補）"
+    ),
     MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE: (
         "一手評価：駒得＋狙われ駒の枚数（10M+U枚数）"
     ),
@@ -220,6 +223,7 @@ def choose_move_selection_policy(
         "15": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED,
         "16": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP,
         "17": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST,
+        "18": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F,
     }
     side_prefix = (
         "先手の" if side is Side.SENTE else "後手の" if side is Side.GOTE else ""
@@ -691,6 +695,9 @@ def _run_computer_turn(
                 ),
                 "completed_depth": detailed.completed_depth,
                 "move_source": move_source,
+                "partial_depth": detailed.partial_depth,
+                "partial_changed": detailed.partial_changed,
+                "search_counters": detailed.search_counters,
                 "sfen_before": sfen_before,
             }
         )

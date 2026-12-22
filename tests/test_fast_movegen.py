@@ -226,7 +226,7 @@ class FastPolicyTests(unittest.TestCase):
             "type combo default AlphaBeta4Lv1OrderedFast "
             "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
             "var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp "
-            "var AlphaBeta2Lv1",
+            "var AlphaBeta4Lv1OrderedFastA2F var AlphaBeta2Lv1",
             option_line,
         )
 

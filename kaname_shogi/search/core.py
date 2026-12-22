@@ -1,5 +1,7 @@
 """局面操作から独立した、指定深さ探索の共有本体。"""
 
+from collections.abc import Mapping
+
 from ..search_control import SearchControl, SearchSignal
 from .contracts import (
     AdvancedNode,
@@ -7,6 +9,7 @@ from .contracts import (
     PreparedRoot,
     SearchOperations,
 )
+from .diagnostics import SearchCounters
 from .result import QuiescenceLimit, Score, SearchInterrupted, SearchResult
 
 
@@ -17,6 +20,11 @@ def search[N, M](
     *,
     pruning: bool,
     preferred_move: M | None = None,
+    forbid_null_remaining_two: bool = False,
+    response_map: Mapping[M, M] | None = None,
+    collect_responses: dict[M, M] | None = None,
+    counters: SearchCounters | None = None,
+    iteration_depth: int | None = None,
 ) -> SearchResult[M]:
     """操作セットで深さ優先探索し、根の値・手・訪問数を返す内部操作。
 
@@ -28,6 +36,12 @@ def search[N, M](
     同値で先行最善手を上書きせず、境界値を候補の確定値として公開しない。
     preferred_moveは根だけで先頭へ移す。根の調査後、子へ進む前に照合し、
     不在なら深さ0・終端でもValueError。Noneは指定なし専用。
+    forbid_null_remaining_twoは残り深さ2のヌルムーブ剪定だけを禁止する
+    （A2: 深さ3反復で好手を見逃す剪定を止める）。response_mapは
+    根候補手→前回反復の有力応手で、根直下だけその応手を先頭へ移す
+    （F。並び替えのみで値は変わらない。非合法なら何もしない）。
+    collect_responsesには根候補手ごとに今回選ばれた応手を記録する。
+    countersとiteration_depthは記録専用で結果を変えない。
     """
     adapted = ControlledSearchOperations(
         lambda current, control: PreparedRoot(None),
@@ -37,7 +51,17 @@ def search[N, M](
         null_move=operations.null_move,
     )
     result = _search(
-        node, depth, adapted, None, pruning=pruning, preferred_move=preferred_move
+        node,
+        depth,
+        adapted,
+        None,
+        pruning=pruning,
+        preferred_move=preferred_move,
+        forbid_null_remaining_two=forbid_null_remaining_two,
+        response_map=response_map,
+        collect_responses=collect_responses,
+        counters=counters,
+        iteration_depth=iteration_depth,
     )
     assert isinstance(result, SearchResult), "停止なしの探索は中断しません"
     return result
@@ -51,16 +75,33 @@ def search_controlled[N, M](
     *,
     pruning: bool,
     preferred_move: M | None = None,
+    forbid_null_remaining_two: bool = False,
+    response_map: Mapping[M, M] | None = None,
+    collect_responses: dict[M, M] | None = None,
+    counters: SearchCounters | None = None,
+    iteration_depth: int | None = None,
 ) -> SearchResult[M] | SearchInterrupted | QuiescenceLimit:
     """同じ再帰本体で制御付き指定深さ探索を行う内部操作。
 
     深さはboolを除く0以上、制御は呼出し元の一回分。目標・初手保護を適用しない。
     完了した根の値だけを公開し、中断に評価値を付けず返す。中断時点で
     評価が完了した根候補があれば、その最善手をbest_moveとして運ぶ。
-    元局面を変更せず故障を伝播。
+    元局面を変更せず故障を伝播。A2・F・記録の引数はsearchと同じ。
+    中断した反復のcollect_responsesは未完成として扱い、呼出し側は
+    完了した反復の記録だけを次反復へ渡すこと。
     """
     return _search(
-        node, depth, operations, control, pruning=pruning, preferred_move=preferred_move
+        node,
+        depth,
+        operations,
+        control,
+        pruning=pruning,
+        preferred_move=preferred_move,
+        forbid_null_remaining_two=forbid_null_remaining_two,
+        response_map=response_map,
+        collect_responses=collect_responses,
+        counters=counters,
+        iteration_depth=iteration_depth,
     )
 
 
@@ -72,6 +113,11 @@ def _search[N, M](
     *,
     pruning: bool,
     preferred_move: M | None = None,
+    forbid_null_remaining_two: bool = False,
+    response_map: Mapping[M, M] | None = None,
+    collect_responses: dict[M, M] | None = None,
+    counters: SearchCounters | None = None,
+    iteration_depth: int | None = None,
 ) -> SearchResult[M] | SearchInterrupted | QuiescenceLimit:
     """停止なし／制御付きを共有する唯一の再帰・採点・枝刈り本体。"""
     if type(depth) is not int or depth < 0:
@@ -93,6 +139,8 @@ def _search[N, M](
         *,
         root: bool = False,
         allow_null: bool = True,
+        ply: int = 0,
+        root_move: M | None = None,
     ) -> tuple[Score, M | None] | SearchInterrupted | QuiescenceLimit:
         nonlocal visits
         visits += 1
@@ -108,6 +156,14 @@ def _search[N, M](
             if preferred_move not in moves:
                 raise ValueError("優先手は開始局面の合法手から指定してください")
             moves = (preferred_move,) + tuple(m for m in moves if m != preferred_move)
+        if ply == 1 and response_map is not None and root_move in response_map:
+            # F: 前回反復でこの根候補に対して選ばれた応手を先頭へ移す。
+            # 根直下だけの並び替えで、手の集合と評価は変えない。
+            saved = response_map[root_move]
+            if saved in moves and moves[0] != saved:
+                moves = (saved,) + tuple(m for m in moves if m != saved)
+                if counters is not None:
+                    counters.f_applications += 1
         if inspected.terminal_score is not None:
             return inspected.terminal_score, None
         if remaining == 0:
@@ -150,6 +206,7 @@ def _search[N, M](
             and allow_null
             and not root
             and remaining >= 2
+            and not (forbid_null_remaining_two and remaining == 2)
             and operations.null_move is not None
         ):
             bound = upper if inspected.maximizing else lower
@@ -174,15 +231,25 @@ def _search[N, M](
                             null_lower,
                             null_upper,
                             allow_null=False,
+                            ply=ply + 1,
+                            root_move=root_move,
                         )
                         if isinstance(null_child, (SearchInterrupted, QuiescenceLimit)):
                             return null_child
                         null_value, _ = null_child
-                        if (
+                        pruned = (
                             null_value >= bound
                             if inspected.maximizing
                             else null_value <= bound
-                        ):
+                        )
+                        if counters is not None:
+                            counters.record_nmp(
+                                depth if iteration_depth is None else iteration_depth,
+                                inspected.maximizing,
+                                remaining,
+                                pruned,
+                            )
+                        if pruned:
                             return bound, None
         best: Score | None = None
         selected: M | None = None
@@ -206,7 +273,14 @@ def _search[N, M](
                 return partial(advanced)
             if stopped := interrupted():
                 return partial(stopped)
-            child = visit(advanced.node, remaining - 1, lower, upper)
+            child = visit(
+                advanced.node,
+                remaining - 1,
+                lower,
+                upper,
+                ply=ply + 1,
+                root_move=move if root else root_move,
+            )
             if isinstance(child, SearchInterrupted):
                 return partial(child)
             if isinstance(child, QuiescenceLimit):
@@ -226,6 +300,14 @@ def _search[N, M](
                 if lower is not None and upper is not None and lower >= upper:
                     break
         assert best is not None, "非終端の局面調査は一つ以上の手を返す必要があります"
+        if (
+            ply == 1
+            and collect_responses is not None
+            and root_move is not None
+            and selected is not None
+        ):
+            # Fの材料: この根候補に対して今回選ばれた応手を記録する。
+            collect_responses[root_move] = selected
         return best, selected
 
     result = visit(node, depth, root=True)

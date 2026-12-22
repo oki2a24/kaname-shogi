@@ -1,8 +1,11 @@
 """枝刈りなしの全幅探索の入口。"""
 
+from collections.abc import Mapping
+
 from ..search_control import SearchControl
 from . import core
 from .contracts import ControlledSearchOperations, SearchOperations
+from .diagnostics import SearchCounters
 from .result import QuiescenceLimit, SearchInterrupted, SearchResult
 
 
@@ -12,6 +15,11 @@ def search[N, M](
     operations: SearchOperations[N, M],
     *,
     preferred_move: M | None = None,
+    forbid_null_remaining_two: bool = False,
+    response_map: Mapping[M, M] | None = None,
+    collect_responses: dict[M, M] | None = None,
+    counters: SearchCounters | None = None,
+    iteration_depth: int | None = None,
 ) -> SearchResult[M]:
     """局面nodeをdepth手まで全幅で調べ、確定評価と最初の最善手を返す。
 
@@ -23,7 +31,16 @@ def search[N, M](
     全幅として全候補の確定値を返すため、共有本体へ枝刈り無効を指定する。
     """
     return core.search(
-        node, depth, operations, pruning=False, preferred_move=preferred_move
+        node,
+        depth,
+        operations,
+        pruning=False,
+        preferred_move=preferred_move,
+        forbid_null_remaining_two=forbid_null_remaining_two,
+        response_map=response_map,
+        collect_responses=collect_responses,
+        counters=counters,
+        iteration_depth=iteration_depth,
     )
 
 
@@ -34,6 +51,11 @@ def search_controlled[N, M](
     control: SearchControl,
     *,
     preferred_move: M | None = None,
+    forbid_null_remaining_two: bool = False,
+    response_map: Mapping[M, M] | None = None,
+    collect_responses: dict[M, M] | None = None,
+    counters: SearchCounters | None = None,
+    iteration_depth: int | None = None,
 ) -> SearchResult[M] | SearchInterrupted | QuiescenceLimit:
     """同じ共有本体で全幅指定深さ探索を行い、完了値か未完了理由を返す。
 
@@ -52,4 +74,9 @@ def search_controlled[N, M](
         control,
         pruning=False,
         preferred_move=preferred_move,
+        forbid_null_remaining_two=forbid_null_remaining_two,
+        response_map=response_map,
+        collect_responses=collect_responses,
+        counters=counters,
+        iteration_depth=iteration_depth,
     )

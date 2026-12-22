@@ -194,7 +194,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
             [
                 "id name kaname-shogi",
                 "id author kaname-shogi project",
-                "option name Difficulty type combo default AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
+                "option name Difficulty type combo default AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta4Lv1OrderedFastA2F var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
                 "usiok",
                 "readyok",
             ],
@@ -249,7 +249,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
             [
                 "id name kaname-shogi",
                 "id author kaname-shogi project",
-                "option name Difficulty type combo default AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
+                "option name Difficulty type combo default AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta4Lv1OrderedFastA2F var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
                 "usiok",
             ],
         )
@@ -1169,7 +1169,7 @@ class UsiEngineProcessTests(unittest.TestCase):
             self.assertEqual(reader.read_line(), "id author kaname-shogi project")
             self.assertEqual(
                 reader.read_line(),
-                "option name Difficulty type combo default AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
+                "option name Difficulty type combo default AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta4Lv1OrderedFastA2F var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
             )
             self.assertEqual(reader.read_line(), "usiok")
 

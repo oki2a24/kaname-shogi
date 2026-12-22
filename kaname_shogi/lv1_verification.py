@@ -156,6 +156,32 @@ def _policy_turn_summary(
         depth_counts[depth_key] = depth_counts.get(depth_key, 0) + 1
         if e.get("completed_depth") is None or int(str(e["completed_depth"])) < 4:
             depth4_incomplete += 1
+    partial_turns = [e for e in turns if e.get("move_source") == "evaluated_partial"]
+    partial_depths: dict[str, int] = {}
+    partial_changed = 0
+    for e in partial_turns:
+        depth_key = (
+            "none" if e.get("partial_depth") is None else str(e["partial_depth"])
+        )
+        partial_depths[depth_key] = partial_depths.get(depth_key, 0) + 1
+        if e.get("partial_changed"):
+            partial_changed += 1
+    nmp_attempts: dict[str, dict[str, int]] = {}
+    f_applications = 0
+    for e in turns:
+        counters = e.get("search_counters")
+        if not isinstance(counters, dict):
+            continue
+        f_applications += int(str(counters.get("f_applications", 0)))
+        attempts = counters.get("nmp_attempts")
+        if isinstance(attempts, dict):
+            for key, counts in attempts.items():
+                total = nmp_attempts.setdefault(
+                    str(key), {"attempts": 0, "success": 0, "fail": 0}
+                )
+                if isinstance(counts, dict):
+                    for name in total:
+                        total[name] += int(str(counts.get(name, 0)))
     timeout = any(
         e.get("event") == "turn_result"
         and e.get("policy") == policy_name
@@ -175,6 +201,12 @@ def _policy_turn_summary(
         "completed_depth_max": max(depths) if depths else None,
         "depth4_incomplete": depth4_incomplete,
         "timeout": timeout,
+        "partial_moves": len(partial_turns),
+        "partial_depths": partial_depths,
+        "partial_changed": partial_changed,
+        "nmp_attempts": nmp_attempts,
+        "f_applications": f_applications,
+        "elapsed_ns": sum(int(str(e.get("elapsed_ns", 0))) for e in turns),
     }
 
 
@@ -242,6 +274,12 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
         "candidate_completed_depth_max": candidate["completed_depth_max"],
         "candidate_depth4_incomplete": candidate["depth4_incomplete"],
         "candidate_timeout": candidate["timeout"],
+        "candidate_partial_moves": candidate["partial_moves"],
+        "candidate_partial_depths": candidate["partial_depths"],
+        "candidate_partial_changed": candidate["partial_changed"],
+        "candidate_nmp_attempts": candidate["nmp_attempts"],
+        "candidate_f_applications": candidate["f_applications"],
+        "candidate_elapsed_ns": candidate["elapsed_ns"],
         "opponent_moves": opponent["moves"],
         "opponent_move_sources": opponent["move_sources"],
         "opponent_completed_depths": opponent["completed_depths"],
@@ -249,6 +287,12 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
         "opponent_completed_depth_max": opponent["completed_depth_max"],
         "opponent_depth4_incomplete": opponent["depth4_incomplete"],
         "opponent_timeout": opponent["timeout"],
+        "opponent_partial_moves": opponent["partial_moves"],
+        "opponent_partial_depths": opponent["partial_depths"],
+        "opponent_partial_changed": opponent["partial_changed"],
+        "opponent_nmp_attempts": opponent["nmp_attempts"],
+        "opponent_f_applications": opponent["f_applications"],
+        "opponent_elapsed_ns": opponent["elapsed_ns"],
     }
     if error is not None:
         return {
