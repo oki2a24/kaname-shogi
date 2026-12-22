@@ -110,18 +110,92 @@ def classify_outcome(end_event: dict[str, object], candidate_side: Side) -> str:
     return "win" if winner == candidate_side.name.lower() else "loss"
 
 
+def _policy_turn_summary(
+    events: list[dict[str, object]],
+    *,
+    policy_name: str,
+    side: Side,
+    end: dict[str, object],
+    other_side: Side,
+) -> dict[str, object]:
+    """一方の方式の適用済みの手と時間切れを集計する読み取り操作。
+
+    引数: eventsは対局イベント列、policy_nameは方式名、sideはその
+    方式の先後、endはgame_endイベント、other_sideは相手の先後。
+    戻り値: 手数・手の出所内訳・完了深さ内訳・平均・最大・
+    深さ4未完了手数・時間切れ有無を含む辞書。
+    副作用: なし。
+    前提: 共通序盤など別方式の手は数えない。side欄のあるイベントは
+    先後も一致した場合だけ数え、同じ方式同士の対局でも混ぜない。
+    時間切れの手は適用されていないため手数へ入れず、expired欄または
+    終局理由timeoutと勝者から時間切れした側を判定する。
+    """
+    side_name = side.name.lower()
+    turns = [
+        e
+        for e in events
+        if e.get("event") == "turn_result"
+        and e.get("policy") == policy_name
+        and e.get("applied")
+        and e.get("side") in (None, side_name)
+    ]
+    depths = [
+        int(str(e["completed_depth"]))
+        for e in turns
+        if e.get("completed_depth") is not None
+    ]
+    move_sources: dict[str, int] = {}
+    depth_counts: dict[str, int] = {}
+    depth4_incomplete = 0
+    for e in turns:
+        source = str(e.get("move_source"))
+        move_sources[source] = move_sources.get(source, 0) + 1
+        depth_key = (
+            "none" if e.get("completed_depth") is None else str(e["completed_depth"])
+        )
+        depth_counts[depth_key] = depth_counts.get(depth_key, 0) + 1
+        if e.get("completed_depth") is None or int(str(e["completed_depth"])) < 4:
+            depth4_incomplete += 1
+    timeout = any(
+        e.get("event") == "turn_result"
+        and e.get("policy") == policy_name
+        and e.get("side") in (None, side_name)
+        and e.get("expired")
+        for e in events
+    ) or (
+        end.get("reason") == "timeout" and end.get("winner") == other_side.name.lower()
+    )
+    return {
+        "moves": len(turns),
+        "move_sources": move_sources,
+        "completed_depths": depth_counts,
+        "completed_depth_mean": (
+            round(sum(depths) / len(depths), 3) if depths else None
+        ),
+        "completed_depth_max": max(depths) if depths else None,
+        "depth4_incomplete": depth4_incomplete,
+        "timeout": timeout,
+    }
+
+
 def _play_one_game(task: dict[str, object]) -> dict[str, object]:
     """一局のCVC対局を実行して結果辞書を返す操作（並列実行の単位）。
 
     引数: taskはgame_id・seed・候補側の先後・両方式名を持つ辞書。
-    戻り値: 勝者・終局理由・手数・所要秒・完了深さ要約を含む結果辞書。
+    戻り値: 勝者・終局理由・手数・所要秒・候補と相手それぞれの
+    完了深さ要約、深さ4未完了手数、時間切れ有無を含む結果辞書。
     例外時は outcome="error" の辞書を返し、バッチ全体を止めない。
     副作用: 対局を実行する。ファイルへは書かない。
+    設計理由: Fast対Orderedのように速度差だけを測る対局では、
+    深さ4を読み切れなかった手数が方式ごとに必要になるため、
+    候補側だけでなく相手側も同じ形で記録する。既存の候補側
+    フィールド（completed_depth_mean等）は互換のため残す。
     """
     candidate_side = Side.SENTE if task["candidate_side"] == "sente" else Side.GOTE
     opponent_side = Side.GOTE if candidate_side is Side.SENTE else Side.SENTE
     events: list[dict[str, object]] = []
     started = time.monotonic()
+    error: Exception | None = None
     try:
         run_game(
             input_fn=lambda: "resign",
@@ -139,52 +213,58 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
             event_sink=events.append,
             opening_random_plies=OPENING_RANDOM_PLIES,
         )
-    except Exception as error:
+    except Exception as caught:
+        error = caught
+    end = next((e for e in reversed(events) if e.get("event") == "game_end"), {})
+    candidate = _policy_turn_summary(
+        events,
+        policy_name=str(task["candidate_policy"]),
+        side=candidate_side,
+        end=end,
+        other_side=opponent_side,
+    )
+    opponent = _policy_turn_summary(
+        events,
+        policy_name=str(task["opponent_policy"]),
+        side=opponent_side,
+        end=end,
+        other_side=candidate_side,
+    )
+    record: dict[str, object] = {
+        **task,
+        "elapsed_seconds": round(time.monotonic() - started, 3),
+        "completed_depth_mean": candidate["completed_depth_mean"],
+        "completed_depth_max": candidate["completed_depth_max"],
+        "candidate_moves": candidate["moves"],
+        "candidate_move_sources": candidate["move_sources"],
+        "candidate_completed_depths": candidate["completed_depths"],
+        "candidate_completed_depth_mean": candidate["completed_depth_mean"],
+        "candidate_completed_depth_max": candidate["completed_depth_max"],
+        "candidate_depth4_incomplete": candidate["depth4_incomplete"],
+        "candidate_timeout": candidate["timeout"],
+        "opponent_moves": opponent["moves"],
+        "opponent_move_sources": opponent["move_sources"],
+        "opponent_completed_depths": opponent["completed_depths"],
+        "opponent_completed_depth_mean": opponent["completed_depth_mean"],
+        "opponent_completed_depth_max": opponent["completed_depth_max"],
+        "opponent_depth4_incomplete": opponent["depth4_incomplete"],
+        "opponent_timeout": opponent["timeout"],
+    }
+    if error is not None:
         return {
-            **task,
+            **record,
             "outcome": "error",
             "winner": None,
             "reason": f"{type(error).__name__}: {error}",
             "plies": None,
-            "elapsed_seconds": round(time.monotonic() - started, 3),
         }
-    end = next((e for e in reversed(events) if e.get("event") == "game_end"), {})
-    candidate_turns = [
-        e
-        for e in events
-        if e.get("event") == "turn_result"
-        and e.get("policy") == str(task["candidate_policy"])
-        and e.get("applied")
-    ]
-    depths = [
-        int(str(e["completed_depth"]))
-        for e in candidate_turns
-        if e.get("completed_depth") is not None
-    ]
-    move_sources: dict[str, int] = {}
-    depth_counts: dict[str, int] = {}
-    for e in candidate_turns:
-        source = str(e.get("move_source"))
-        move_sources[source] = move_sources.get(source, 0) + 1
-        depth_key = (
-            "none" if e.get("completed_depth") is None else str(e["completed_depth"])
-        )
-        depth_counts[depth_key] = depth_counts.get(depth_key, 0) + 1
     return {
-        **task,
+        **record,
         "outcome": classify_outcome(end, candidate_side),
         "winner": end.get("winner"),
         "reason": end.get("reason"),
         "status": end.get("status"),
         "plies": end.get("ply"),
-        "elapsed_seconds": round(time.monotonic() - started, 3),
-        "completed_depth_mean": (
-            round(sum(depths) / len(depths), 3) if depths else None
-        ),
-        "completed_depth_max": max(depths) if depths else None,
-        "candidate_moves": len(candidate_turns),
-        "candidate_move_sources": move_sources,
-        "candidate_completed_depths": depth_counts,
     }
 
 

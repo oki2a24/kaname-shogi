@@ -226,3 +226,175 @@ class CandidateAggregationTest(unittest.TestCase):
             record["candidate_completed_depths"],
             {"2": 1, "1": 1, "none": 1},
         )
+
+
+class OpponentAggregationTest(unittest.TestCase):
+    def test_opponent_moves_depths_and_timeout_are_counted(self) -> None:
+        """why: Fast対Orderedでは速度差が深さ4未完了手数に出るため、
+        候補側だけでなく相手側の手数・深さ内訳・時間切れも同じ形で
+        記録し、方式ごとの比較ができるようにする。"""
+        from unittest.mock import patch
+
+        from kaname_shogi import lv1_verification as v
+
+        def fake_run_game(*, event_sink, **_kwargs):
+            for event in (
+                # 共通序盤（RANDOM）はどちらの方式にも数えない。
+                {
+                    "event": "turn_result",
+                    "side": "sente",
+                    "policy": "RANDOM",
+                    "applied": True,
+                    "completed_depth": None,
+                    "move_source": "unknown",
+                },
+                {
+                    "event": "turn_result",
+                    "side": "sente",
+                    "policy": "TWO_PLY_ALPHA_BETA_LV1",
+                    "applied": True,
+                    "completed_depth": 4,
+                    "move_source": "completed_iteration",
+                },
+                {
+                    "event": "turn_result",
+                    "side": "sente",
+                    "policy": "TWO_PLY_ALPHA_BETA_LV1",
+                    "applied": True,
+                    "completed_depth": 3,
+                    "move_source": "evaluated_partial",
+                },
+                {
+                    "event": "turn_result",
+                    "side": "sente",
+                    "policy": "TWO_PLY_ALPHA_BETA_LV1",
+                    "applied": True,
+                    "completed_depth": None,
+                    "move_source": "legal_fallback",
+                },
+                {
+                    "event": "turn_result",
+                    "side": "gote",
+                    "policy": "TWO_PLY_MATERIAL",
+                    "applied": True,
+                    "completed_depth": 4,
+                    "move_source": "completed_iteration",
+                },
+                {
+                    "event": "turn_result",
+                    "side": "gote",
+                    "policy": "TWO_PLY_MATERIAL",
+                    "applied": True,
+                    "completed_depth": 2,
+                    "move_source": "evaluated_partial",
+                },
+                {
+                    "event": "turn_result",
+                    "side": "gote",
+                    "policy": "TWO_PLY_MATERIAL",
+                    "applied": True,
+                    "completed_depth": None,
+                    "move_source": "legal_fallback",
+                },
+                # 時間切れの手は適用されていないので手数には数えず、
+                # 時間切れフラグだけを相手側へ付ける。
+                {
+                    "event": "turn_result",
+                    "side": "gote",
+                    "policy": "TWO_PLY_MATERIAL",
+                    "applied": False,
+                    "completed_depth": 1,
+                    "move_source": "evaluated_partial",
+                    "expired": True,
+                },
+                {
+                    "event": "game_end",
+                    "status": "completed",
+                    "reason": "timeout",
+                    "winner": "sente",
+                    "ply": 14,
+                },
+            ):
+                event_sink(event)
+
+        task = {
+            "game_id": "x",
+            "card": "c",
+            "pair_index": 0,
+            "seed": 1,
+            "candidate_side": "sente",
+            "candidate_policy": "TWO_PLY_ALPHA_BETA_LV1",
+            "opponent_policy": "TWO_PLY_MATERIAL",
+        }
+        with patch.object(v, "run_game", side_effect=fake_run_game):
+            record = v._play_one_game(task)
+        self.assertEqual(record["outcome"], "win")
+        # 既存の候補側フィールドは維持する。
+        self.assertEqual(record["candidate_moves"], 3)
+        self.assertEqual(record["completed_depth_mean"], 3.5)
+        self.assertEqual(record["completed_depth_max"], 4)
+        self.assertEqual(record["candidate_completed_depth_mean"], 3.5)
+        self.assertEqual(record["candidate_completed_depth_max"], 4)
+        self.assertEqual(record["candidate_depth4_incomplete"], 2)
+        self.assertEqual(record["candidate_timeout"], False)
+        self.assertEqual(record["opponent_moves"], 3)
+        self.assertEqual(
+            record["opponent_move_sources"],
+            {"completed_iteration": 1, "evaluated_partial": 1, "legal_fallback": 1},
+        )
+        self.assertEqual(
+            record["opponent_completed_depths"],
+            {"4": 1, "2": 1, "none": 1},
+        )
+        self.assertEqual(record["opponent_completed_depth_mean"], 3.0)
+        self.assertEqual(record["opponent_completed_depth_max"], 4)
+        self.assertEqual(record["opponent_depth4_incomplete"], 2)
+        self.assertEqual(record["opponent_timeout"], True)
+
+    def test_candidate_timeout_is_attributed_to_candidate(self) -> None:
+        """why: 時間切れフラグは勝者側ではなく、時間切れした側の
+        方式へ付けなければ、速度差の記録として逆向きになる。"""
+        from unittest.mock import patch
+
+        from kaname_shogi import lv1_verification as v
+
+        def fake_run_game(*, event_sink, **_kwargs):
+            for event in (
+                {
+                    "event": "turn_result",
+                    "side": "gote",
+                    "policy": "TWO_PLY_ALPHA_BETA_LV1",
+                    "applied": False,
+                    "completed_depth": 2,
+                    "move_source": "evaluated_partial",
+                    "expired": True,
+                },
+                {
+                    "event": "game_end",
+                    "status": "completed",
+                    "reason": "timeout",
+                    "winner": "sente",
+                    "ply": 9,
+                },
+            ):
+                event_sink(event)
+
+        task = {
+            "game_id": "y",
+            "card": "c",
+            "pair_index": 0,
+            "seed": 1,
+            "candidate_side": "gote",
+            "candidate_policy": "TWO_PLY_ALPHA_BETA_LV1",
+            "opponent_policy": "TWO_PLY_MATERIAL",
+        }
+        with patch.object(v, "run_game", side_effect=fake_run_game):
+            record = v._play_one_game(task)
+        self.assertEqual(record["outcome"], "loss")
+        self.assertEqual(record["candidate_timeout"], True)
+        self.assertEqual(record["opponent_timeout"], False)
+        self.assertEqual(record["candidate_moves"], 0)
+        self.assertEqual(record["candidate_depth4_incomplete"], 0)
+        self.assertEqual(record["opponent_moves"], 0)
+        self.assertIsNone(record["opponent_completed_depth_mean"])
+        self.assertIsNone(record["opponent_completed_depth_max"])
