@@ -53,7 +53,9 @@ _USI_DIFFICULTY_VALUES = {
         MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP
     ),
     # AlphaBeta4Lv1OrderedFastは並び替え方式に合法手生成の高速化2件
-    # だけを加えた未測定の候補方式である。Orderedは高速化なしのまま。
+    # だけを加えた方式である。Orderedは高速化なしのまま。
+    # 2026-12-23の選別20局でOrderedに18勝2敗し最上位に置いた
+    # （本判定なし、実戦条件の勝率は未測定。docs/methods.md）。
     "alphabeta4lv1orderedfast": (
         MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST
     ),
@@ -352,7 +354,9 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
     lock = Lock()
     input_failures = []
     state = _UsiEngineState()
-    configured_policy = MoveSelectionPolicy.RANDOM
+    # 既定値はUSI宣言のdefault（AlphaBeta4Lv1OrderedFast）と揃える。
+    # GUIがsetoptionを送らなくても宣言どおりFastで指すためである。
+    configured_policy = MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST
     game_policy = None
     active = None
     primary_error = None
@@ -431,14 +435,20 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
                     # 2026-12-16〜17の並び替え対局測定（本判定80局で
                     # AlphaBeta4Lv1Orderedが53勝3分24敗、得点率0.681で
                     # 採用）の結果に基づく（docs/methods.md）。
-                    # GUI初期選択は2番目のAlphaBeta4Lv1になる。
-                    # 未測定の候補（OrderedNmp・OrderedFast）は強さ順に
-                    # 組み込まず、既存順序と初期選択を保つため
-                    # AlphaBeta4Lv1の直後に並べる。
-                    "option name Difficulty type combo default Random "
+                    # 2026-12-23にFast対Orderedの選別20局（Fastが
+                    # 18勝2敗）で区切り、本判定は行わずFastを最上位へ
+                    # 移した。実戦条件の勝率は未測定である。
+                    # GUI初期選択は位置任せ（従来は2番目）にせず、
+                    # 既定値をFastに明示する。要がOrderedに55手で勝ち
+                    # 弱い・不自然と言ったため、次の対戦相手である
+                    # Fastを開いたときに選ばれている状態にする。
+                    # 候補のOrderedNmpは強さ順に組み込まず、
+                    # AlphaBeta4Lv1の直後に残す。
+                    "option name Difficulty type combo "
+                    "default AlphaBeta4Lv1OrderedFast "
+                    "var AlphaBeta4Lv1OrderedFast "
                     "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 "
                     "var AlphaBeta4Lv1OrderedNmp "
-                    "var AlphaBeta4Lv1OrderedFast "
                     "var AlphaBeta2Lv1 "
                     "var AlphaBeta3Lv1 var TwoPlyMaterial "
                     "var AlphaBeta4 "

@@ -217,10 +217,10 @@ class NmpPolicyTests(unittest.TestCase):
         self.assertIn(move, legal_moves(position))
 
     def test_usi_difficulty_lists_nmp_after_lv1(self):
-        """USI Difficultyに候補方式が並び、初期選択は変わらない。
+        """USI Difficultyで候補方式はAlphaBeta4Lv1の直後に並ぶ。
 
-        why: 未測定の候補を先頭に入れるとGUI初期選択（2番目）が
-        意図せず変わる誤りを検出するため。
+        why: Fast最上位への並び替えに候補のOrderedNmpが巻き込まれ、
+        強さ順に組み込まれたように見える誤りを検出するため。
         """
         outputs = []
         commands = iter(["usi"])
@@ -240,8 +240,8 @@ class NmpPolicyTests(unittest.TestCase):
             line for line in outputs if line.startswith("option name Difficulty")
         )
         self.assertIn(
-            "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 "
-            "var AlphaBeta4Lv1OrderedNmp var AlphaBeta4Lv1OrderedFast "
+            "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
+            "var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp "
             "var AlphaBeta2Lv1",
             option_line,
         )

@@ -1,9 +1,11 @@
 # 方式一覧表
 
-USI Difficultyの15方式について、作られた順序と、強さ順測定の
+USI Difficultyの方式について、作られた順序と、強さ順測定の
 結果をまとめる。既存14方式の強さ順は2026-12-14〜15に2段階で
 測定し、15方式目のAlphaBeta4Lv1Orderedは2026-12-16〜17に
-AlphaBeta4Lv1との直接対局で測定した（後述）。
+AlphaBeta4Lv1との直接対局で測定した（後述）。その後に追加した
+候補2方式（AlphaBeta4Lv1OrderedNmp・AlphaBeta4Lv1OrderedFast）の
+うち、Fastの配置は2026-12-23に選別結果で決めた（末尾の節）。
 
 1. 隣接13組・320局（事前宣言:
    [2026-12-14-strength-order-predeclaration.md](plans/2026-12-14-strength-order-predeclaration.md)）
@@ -133,3 +135,49 @@ MaterialUndefendedPieceValuePlusVは、深さ2・深さ4のLv1と
 無効局は両段階とも0局。終局理由は本判定で詰み73局、
 千日手3局、連続王手の千日手による負け4局である。
 各局の記録は `data/move-ordering/` 配下のJSON Linesにある。
+
+## Fast対Ordered選別と配置（2026-12-23）
+
+AlphaBeta4Lv1OrderedFast（以下Fast）は、Orderedに合法手生成の
+高速化2件だけを加えた方式である。FastとOrderedの直接対局は
+事前宣言
+[2026-12-22-fast-vs-ordered-verification-predeclaration.md](plans/2026-12-22-fast-vs-ordered-verification-predeclaration.md)
+に基づき選別20局を行い、本判定（最大200局）は行わずに
+区切った（2026-12-23承認）。
+
+| 項目 | 結果 |
+| --- | --- |
+| 対局数 | 20局 |
+| Fastの勝敗 | 18勝2敗（引き分けなし、得点率90.0%） |
+| LLR | +2.191 |
+| 無効局 | 0 |
+| 平均完了深さ | Fast 2.08 / Ordered 1.78（差 +0.30） |
+| 深さ4を読み切った手 | 両者とも0 |
+
+本判定を行わなかった根拠は所要時間である。本判定の見込みは
+約39.4時間で、検証上限の約8時間を大きく超える。事前宣言でも
+「選別通過後に本判定見込みが8時間を超えたら止めて判断を仰ぐ」
+ことになっていた。選別は短い持ち時間で速さの差が出やすい条件
+であり、実戦条件（1分＋秒読み10秒）での勝率は未測定である。
+確定したのは「選別条件ではFastがOrderedより明確に強い」ことと、
+平均で0.30手ぶん深く読み切れていることであり、「実戦で何%強いか」
+は未測定のまま残る。
+
+配置は選別結果に基づき、Difficulty宣言順を
+Fast → Ordered → AlphaBeta4Lv1 → AlphaBeta4Lv1OrderedNmp →
+以下従来どおり、とした。OrderedNmpは候補のまま
+AlphaBeta4Lv1の直後に残す。
+
+GUI初期選択は、従来の「2番目」という位置任せをやめ、USIの
+Difficultyオプションの既定値をFastに明示した。単純にFastを
+最上位へ移すだけでは初期選択が2番目のOrderedになってしまうが、
+要は2026-12-19にOrderedへ55手で勝ち、弱い・不自然と言った。
+次の対戦相手はFastであるため、開いたときにFastが選ばれている
+状態にするのが理由である。これは「初期選択＝2番目」という
+従来運用の例外であり、理由をここに残す。エンジン内部の初期
+方針も既定値と揃えてFastにし、GUIがsetoptionを送らなくても
+宣言どおりFastで指す。
+
+注意: ShogiHome側に前回の選択が保存されていて既定値より
+優先される可能性がある。その場合は初回だけ手でFastを選び直す。
+反映後にShogiHomeで実際に開いて初期選択を確認する。

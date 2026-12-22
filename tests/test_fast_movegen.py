@@ -199,11 +199,11 @@ class FastPolicyTests(unittest.TestCase):
         )
         self.assertIn(result.response.move, legal_moves(position))
 
-    def test_usi_difficulty_lists_fast_as_unmeasured_candidate(self):
-        """USI DifficultyでFastは未測定候補の位置に並び初期選択は不変。
+    def test_usi_difficulty_lists_fast_first_as_default(self):
+        """USI DifficultyでFastが最上位に並び既定値もFastである。
 
-        why: 未測定のFastを強さ順の上位へ入れると、GUI初期選択
-        （2番目のAlphaBeta4Lv1）と既存順序が意図せず変わるため。
+        why: 選別でOrderedを上回ったFastが最上位でなく既定値も
+        Fastでないと、要の次の対戦相手として開いたときに選ばれないため。
         """
         outputs = []
         commands = iter(["usi"])
@@ -223,8 +223,9 @@ class FastPolicyTests(unittest.TestCase):
             line for line in outputs if line.startswith("option name Difficulty")
         )
         self.assertIn(
-            "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 "
-            "var AlphaBeta4Lv1OrderedNmp var AlphaBeta4Lv1OrderedFast "
+            "type combo default AlphaBeta4Lv1OrderedFast "
+            "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
+            "var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp "
             "var AlphaBeta2Lv1",
             option_line,
         )
@@ -233,7 +234,7 @@ class FastPolicyTests(unittest.TestCase):
         """USIでAlphaBeta4Lv1OrderedFastを選ぶとFast方式で探索する。
 
         why: 宣言に名前があっても対応表のキーが誤っていると、
-        選択が無言で既定のRandomのままになる誤りを検出するため。
+        選択が無言で既定のFastのままになる誤りを検出するため。
         """
         calls = []
         outputs = []

@@ -306,11 +306,11 @@ class OrderedPolicyTests(unittest.TestCase):
         )
         self.assertIn(move, legal_moves(position))
 
-    def test_usi_difficulty_lists_ordered_first(self):
-        """USI Difficultyに新方式が最強として先頭に並ぶ。
+    def test_usi_difficulty_lists_ordered_second(self):
+        """USI DifficultyでOrderedはFastの次に並ぶ。
 
-        why: 対局測定で採用された新方式が最強として先頭に来ず、
-        GUI初期選択（2番目のAlphaBeta4Lv1）が意図とずれる誤りを検出するため。
+        why: Fast最上位への並び替えでOrderedやAlphaBeta4Lv1の
+        相対順序まで崩れ、戻りたいときに選びにくくなる誤りを検出するため。
         """
         outputs = []
         commands = iter(["usi"])
@@ -330,8 +330,9 @@ class OrderedPolicyTests(unittest.TestCase):
             line for line in outputs if line.startswith("option name Difficulty")
         )
         self.assertIn(
-            "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta4Lv1OrderedFast var AlphaBeta2Lv1 "
-            "var AlphaBeta3Lv1",
+            "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
+            "var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp "
+            "var AlphaBeta2Lv1 var AlphaBeta3Lv1",
             option_line,
         )
 
@@ -339,7 +340,7 @@ class OrderedPolicyTests(unittest.TestCase):
         """USIでAlphaBeta4Lv1Orderedを選ぶと新方式で探索する。
 
         why: 宣言に名前があっても対応表のキーが誤っていると、
-        選択が無言で既定のRandomのままになる誤りを検出するため。
+        選択が無言で既定のFastのままになる誤りを検出するため。
         """
         calls = []
         outputs = []

@@ -194,7 +194,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
             [
                 "id name kaname-shogi",
                 "id author kaname-shogi project",
-                "option name Difficulty type combo default Random var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta4Lv1OrderedFast var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
+                "option name Difficulty type combo default AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
                 "usiok",
                 "readyok",
             ],
@@ -249,7 +249,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
             [
                 "id name kaname-shogi",
                 "id author kaname-shogi project",
-                "option name Difficulty type combo default Random var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta4Lv1OrderedFast var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
+                "option name Difficulty type combo default AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
                 "usiok",
             ],
         )
@@ -274,13 +274,15 @@ class UsiEngineFunctionTests(unittest.TestCase):
         self.assertNotIn("MaterialUndefendedPiece ", option)
         self.assertNotIn("MaterialSupportedPieceThreat", option)
         self.assertNotIn("MaterialPieceThreatV0", option)
-        self.assertEqual(calls[0][2], MoveSelectionPolicy.RANDOM)
+        self.assertEqual(
+            calls[0][2], MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST
+        )
 
-    def test_uses_random_policy_when_difficulty_is_unset(self):
-        """setoptionなしの最初のgoは既定のRANDOMを使う。
+    def test_uses_fast_policy_when_difficulty_is_unset(self):
+        """setoptionなしの最初のgoは既定のFast方式を使う。
 
-        設定未指定時に新しい駒得方針を使ったり、選択方針を共有境界へ渡さない誤りを
-        検出する。
+        why: USI宣言の既定値がFastでも内部の初期方針が別のままだと、
+        GUIがsetoptionを送らない場合に宣言と違う方式で指すため。
         """
         calls, outputs = self._run_with_policy_spy(
             [
@@ -291,7 +293,9 @@ class UsiEngineFunctionTests(unittest.TestCase):
         )
 
         self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0][2], MoveSelectionPolicy.RANDOM)
+        self.assertEqual(
+            calls[0][2], MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST
+        )
         self.assertTrue(outputs[0].startswith("bestmove "))
 
     def test_applies_valid_difficulty_setting_at_first_go(self):
@@ -636,7 +640,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
                 ],
                 MoveSelectionPolicy.TWO_PLY_MATERIAL,
             ),
-            ([], MoveSelectionPolicy.RANDOM),
+            ([], MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST),
             (
                 ["setoption name Difficulty value Random"],
                 MoveSelectionPolicy.RANDOM,
@@ -682,7 +686,9 @@ class UsiEngineFunctionTests(unittest.TestCase):
             ]
         )
         self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0][2], MoveSelectionPolicy.RANDOM)
+        self.assertEqual(
+            calls[0][2], MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST
+        )
 
     def test_defers_midgame_difficulty_change_until_next_game(self):
         """最初のgoで固定した方針は局中変更で変わらず次局で切り替わる。
@@ -707,8 +713,8 @@ class UsiEngineFunctionTests(unittest.TestCase):
         self.assertEqual(
             [call[2] for call in calls],
             [
-                MoveSelectionPolicy.RANDOM,
-                MoveSelectionPolicy.RANDOM,
+                MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST,
+                MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST,
                 MoveSelectionPolicy.MATERIAL,
             ],
         )
@@ -775,6 +781,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
         _run_engine(
             ScriptedInput(
                 [
+                    "setoption name Difficulty value Random",
                     position_command,
                     "go btime 591199 wtime 600000 byoyomi 30000",
                     "quit",
@@ -922,7 +929,15 @@ class UsiEngineFunctionTests(unittest.TestCase):
             patch.object(usi_engine, "search_move", side_effect=record_legal_moves),
         ):
             _run_engine(
-                ScriptedInput([first_command, latest_command, "go", "quit"]),
+                ScriptedInput(
+                    [
+                        "setoption name Difficulty value Random",
+                        first_command,
+                        latest_command,
+                        "go",
+                        "quit",
+                    ]
+                ),
                 outputs.append,
                 random.Random(0),
             )
@@ -979,6 +994,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
             _run_engine(
                 ScriptedInput(
                     [
+                        "setoption name Difficulty value Random",
                         "position startpos moves 7g7f",
                         "go",
                         "usinewgame",
@@ -1067,7 +1083,14 @@ class UsiEngineFunctionTests(unittest.TestCase):
         outputs = []
 
         _run_engine(
-            ScriptedInput(["position startpos moves 7g7f", "go mystery", "quit"]),
+            ScriptedInput(
+                [
+                    "setoption name Difficulty value Random",
+                    "position startpos moves 7g7f",
+                    "go mystery",
+                    "quit",
+                ]
+            ),
             outputs.append,
             random.Random(0),
         )
@@ -1146,7 +1169,7 @@ class UsiEngineProcessTests(unittest.TestCase):
             self.assertEqual(reader.read_line(), "id author kaname-shogi project")
             self.assertEqual(
                 reader.read_line(),
-                "option name Difficulty type combo default Random var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta4Lv1OrderedFast var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
+                "option name Difficulty type combo default AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp var AlphaBeta2Lv1 var AlphaBeta3Lv1 var TwoPlyMaterial var AlphaBeta4 var MaterialUndefendedPieceValuePlusV var FullWidth4 var AlphaBeta4Q4 var MaterialUndefendedPieceCount var MaterialUndefendedPieceCountPlusV var AlphaBeta4Q2 var Material var AlphaBeta1Lv1 var Random",
             )
             self.assertEqual(reader.read_line(), "usiok")
 
@@ -1193,6 +1216,7 @@ class UsiEngineProcessTests(unittest.TestCase):
             "1B5R1/LNSGKGSNL b - 17"
         )
         try:
+            self.send_line(process, "setoption name Difficulty value Random")
             self.send_line(process, position_command)
             self.send_line(process, "go btime 591199 wtime 600000 byoyomi 30000")
             first_response = reader.read_line()
@@ -1332,6 +1356,7 @@ class UsiClockConnectionTests(unittest.TestCase):
                     _run_engine(
                         ScriptedInput(
                             [
+                                "setoption name Difficulty value Random",
                                 command,
                                 "go btime 600000 wtime 120000 byoyomi 30000",
                                 "quit",
@@ -1365,6 +1390,7 @@ class UsiClockConnectionTests(unittest.TestCase):
             _run_engine(
                 ScriptedInput(
                     [
+                        "setoption name Difficulty value Random",
                         "position startpos moves 7g7f",
                         "go btime 600000 wtime 120000 byoyomi 30000",
                         "go",
@@ -1442,6 +1468,7 @@ class UsiClockConnectionTests(unittest.TestCase):
         lines = [
             "usi",
             "isready",
+            "setoption name Difficulty value Random",
             "position startpos moves 7g7f",
             "go btime 600000 wtime 120000",
             "usinewgame",
