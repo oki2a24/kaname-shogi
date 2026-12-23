@@ -256,11 +256,13 @@ class Hand:
 
 
 class Board:
-    """81マスの配置だけを保持する可変の盤。手番はPositionの責務。
+    """81マスの配置と両側の玉位置を保持する可変の盤。手番はPositionの責務。
 
     駒はPiece、空マスはNone。呼び出し側はpiece_at/set_pieceとSquareで
     操作し、内部の_cellsには直接触れない。保存順は筋ごと、表示順は段ごと
-    なので、リストをそのまま画面の行として解釈しない。
+    なので、リストをそのまま画面の行として解釈しない。玉位置は配置変更の
+    たびに追随させ、王手判定が盤面全体を走査し直さずに済むようにする。
+    同側の玉が複数ある部分局面では、筋優先の走査で最初に見つかる玉を指す。
     """
 
     def __init__(self) -> None:
@@ -270,6 +272,10 @@ class Board:
         平手の40枚が必要ならcreate_initial_positionを使う。
         """
         self._cells: list[Piece | None] = [None] * 81
+        self._king_squares: dict[Side, Square | None] = {
+            Side.SENTE: None,
+            Side.GOTE: None,
+        }
 
     def piece_at(self, square: Square) -> Piece | None:
         """squareの駒を返し、空ならNoneを返す。盤面は変更しない。
@@ -279,6 +285,15 @@ class Board:
         """
         return self._cells[square.to_index()]
 
+    def king_square(self, side: Side) -> Square | None:
+        """sideの玉のマスを返し、盤上に玉がなければNoneを返す。
+
+        配置変更のたびに保持している位置をそのまま返すため、盤面は
+        走査しない。同側の玉が複数ある部分局面では、筋優先の走査で
+        最初に見つかる玉のマスを返す。盤面は変更しない。
+        """
+        return self._king_squares[side]
+
     def set_piece(self, square: Square, piece: Piece | None) -> None:
         """squareの内容をpieceで上書きする。Noneなら空にし、戻り値はない。
 
@@ -286,8 +301,39 @@ class Board:
         初期配置を組み立てるための操作であり、駒の移動・駒取り・手番変更・
         合法性の検証は行わない。これらを暗黙に追加すると配置と対局進行が
         混ざるため、将来の指し手適用は別の責務として設計する。
+        玉が関係する変更では、保持している玉位置も現在の配置へ追随させる。
         """
-        self._cells[square.to_index()] = piece
+        index = square.to_index()
+        previous = self._cells[index]
+        self._cells[index] = piece
+        if previous is not None and previous.piece_type == PieceType.KING:
+            self._refresh_king_square(previous.side, square)
+        if piece is not None and piece.piece_type == PieceType.KING:
+            cached = self._king_squares[piece.side]
+            if cached is None or index < cached.to_index():
+                self._king_squares[piece.side] = square
+
+    def _refresh_king_square(self, side: Side, changed: Square) -> None:
+        """保持中の玉がchangedから消えた場合だけ、玉位置を探し直す。
+
+        同側の玉が複数ある部分局面で先頭の玉が消えたときに、次の玉へ
+        切り替えるための再走査である。通常の玉移動では移動先への配置が
+        先に保持位置を更新するか、消去後に配置が入るため、再走査は
+        玉が盤上から消える変更のときだけ起きる。
+        """
+        if self._king_squares[side] != changed:
+            return
+        if self._cells[changed.to_index()] == Piece(PieceType.KING, side):
+            return
+        king = Piece(PieceType.KING, side)
+        self._king_squares[side] = next(
+            (
+                Square(index // 9 + 1, index % 9 + 1)
+                for index, cell in enumerate(self._cells)
+                if cell == king
+            ),
+            None,
+        )
 
     def copy(self) -> Board:
         """81マスの配置を複製した、独立したBoardを返す。
@@ -301,6 +347,7 @@ class Board:
         """
         clone = Board()
         clone._cells = self._cells.copy()
+        clone._king_squares = self._king_squares.copy()
         return clone
 
 

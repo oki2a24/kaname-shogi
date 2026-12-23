@@ -110,18 +110,124 @@ def classify_outcome(end_event: dict[str, object], candidate_side: Side) -> str:
     return "win" if winner == candidate_side.name.lower() else "loss"
 
 
+def _policy_turn_summary(
+    events: list[dict[str, object]],
+    *,
+    policy_name: str,
+    side: Side,
+    end: dict[str, object],
+    other_side: Side,
+) -> dict[str, object]:
+    """一方の方式の適用済みの手と時間切れを集計する読み取り操作。
+
+    引数: eventsは対局イベント列、policy_nameは方式名、sideはその
+    方式の先後、endはgame_endイベント、other_sideは相手の先後。
+    戻り値: 手数・手の出所内訳・完了深さ内訳・平均・最大・
+    深さ4未完了手数・時間切れ有無を含む辞書。
+    副作用: なし。
+    前提: 共通序盤など別方式の手は数えない。side欄のあるイベントは
+    先後も一致した場合だけ数え、同じ方式同士の対局でも混ぜない。
+    時間切れの手は適用されていないため手数へ入れず、expired欄または
+    終局理由timeoutと勝者から時間切れした側を判定する。
+    """
+    side_name = side.name.lower()
+    turns = [
+        e
+        for e in events
+        if e.get("event") == "turn_result"
+        and e.get("policy") == policy_name
+        and e.get("applied")
+        and e.get("side") in (None, side_name)
+    ]
+    depths = [
+        int(str(e["completed_depth"]))
+        for e in turns
+        if e.get("completed_depth") is not None
+    ]
+    move_sources: dict[str, int] = {}
+    depth_counts: dict[str, int] = {}
+    depth4_incomplete = 0
+    for e in turns:
+        source = str(e.get("move_source"))
+        move_sources[source] = move_sources.get(source, 0) + 1
+        depth_key = (
+            "none" if e.get("completed_depth") is None else str(e["completed_depth"])
+        )
+        depth_counts[depth_key] = depth_counts.get(depth_key, 0) + 1
+        if e.get("completed_depth") is None or int(str(e["completed_depth"])) < 4:
+            depth4_incomplete += 1
+    partial_turns = [e for e in turns if e.get("move_source") == "evaluated_partial"]
+    partial_depths: dict[str, int] = {}
+    partial_changed = 0
+    for e in partial_turns:
+        depth_key = (
+            "none" if e.get("partial_depth") is None else str(e["partial_depth"])
+        )
+        partial_depths[depth_key] = partial_depths.get(depth_key, 0) + 1
+        if e.get("partial_changed"):
+            partial_changed += 1
+    nmp_attempts: dict[str, dict[str, int]] = {}
+    f_applications = 0
+    for e in turns:
+        counters = e.get("search_counters")
+        if not isinstance(counters, dict):
+            continue
+        f_applications += int(str(counters.get("f_applications", 0)))
+        attempts = counters.get("nmp_attempts")
+        if isinstance(attempts, dict):
+            for key, counts in attempts.items():
+                total = nmp_attempts.setdefault(
+                    str(key), {"attempts": 0, "success": 0, "fail": 0}
+                )
+                if isinstance(counts, dict):
+                    for name in total:
+                        total[name] += int(str(counts.get(name, 0)))
+    timeout = any(
+        e.get("event") == "turn_result"
+        and e.get("policy") == policy_name
+        and e.get("side") in (None, side_name)
+        and e.get("expired")
+        for e in events
+    ) or (
+        end.get("reason") == "timeout" and end.get("winner") == other_side.name.lower()
+    )
+    return {
+        "moves": len(turns),
+        "move_sources": move_sources,
+        "completed_depths": depth_counts,
+        "completed_depth_mean": (
+            round(sum(depths) / len(depths), 3) if depths else None
+        ),
+        "completed_depth_max": max(depths) if depths else None,
+        "depth4_incomplete": depth4_incomplete,
+        "timeout": timeout,
+        "partial_moves": len(partial_turns),
+        "partial_depths": partial_depths,
+        "partial_changed": partial_changed,
+        "nmp_attempts": nmp_attempts,
+        "f_applications": f_applications,
+        "elapsed_ns": sum(int(str(e.get("elapsed_ns", 0))) for e in turns),
+    }
+
+
 def _play_one_game(task: dict[str, object]) -> dict[str, object]:
     """一局のCVC対局を実行して結果辞書を返す操作（並列実行の単位）。
 
     引数: taskはgame_id・seed・候補側の先後・両方式名を持つ辞書。
-    戻り値: 勝者・終局理由・手数・所要秒・完了深さ要約を含む結果辞書。
+    戻り値: 勝者・終局理由・手数・所要秒・候補と相手それぞれの
+    完了深さ要約、深さ4未完了手数、時間切れ有無を含む結果辞書。
     例外時は outcome="error" の辞書を返し、バッチ全体を止めない。
     副作用: 対局を実行する。ファイルへは書かない。
+    設計理由: Fast対Orderedのように速度差だけを測る対局では、
+    深さ4を読み切れなかった手数が方式ごとに必要になるため、
+    候補側だけでなく相手側も同じ形で記録する。既存の候補側
+    フィールド（completed_depth_mean等）は互換のため残す。
     """
     candidate_side = Side.SENTE if task["candidate_side"] == "sente" else Side.GOTE
     opponent_side = Side.GOTE if candidate_side is Side.SENTE else Side.SENTE
     events: list[dict[str, object]] = []
     started = time.monotonic()
+    error: Exception | None = None
     try:
         run_game(
             input_fn=lambda: "resign",
@@ -132,56 +238,77 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
                 candidate_side: MoveSelectionPolicy[str(task["candidate_policy"])],
                 opponent_side: MoveSelectionPolicy[str(task["opponent_policy"])],
             },
-            clock_settings=CLOCK_SETTINGS,
+            clock_settings=CliClockSettings(
+                int(str(task.get("initial_time_ms", CLOCK_SETTINGS.initial_time_ms))),
+                int(str(task.get("byoyomi_ms", CLOCK_SETTINGS.byoyomi_ms))),
+            ),
             event_sink=events.append,
             opening_random_plies=OPENING_RANDOM_PLIES,
         )
-    except Exception as error:
+    except Exception as caught:
+        error = caught
+    end = next((e for e in reversed(events) if e.get("event") == "game_end"), {})
+    candidate = _policy_turn_summary(
+        events,
+        policy_name=str(task["candidate_policy"]),
+        side=candidate_side,
+        end=end,
+        other_side=opponent_side,
+    )
+    opponent = _policy_turn_summary(
+        events,
+        policy_name=str(task["opponent_policy"]),
+        side=opponent_side,
+        end=end,
+        other_side=candidate_side,
+    )
+    record: dict[str, object] = {
+        **task,
+        "elapsed_seconds": round(time.monotonic() - started, 3),
+        "completed_depth_mean": candidate["completed_depth_mean"],
+        "completed_depth_max": candidate["completed_depth_max"],
+        "candidate_moves": candidate["moves"],
+        "candidate_move_sources": candidate["move_sources"],
+        "candidate_completed_depths": candidate["completed_depths"],
+        "candidate_completed_depth_mean": candidate["completed_depth_mean"],
+        "candidate_completed_depth_max": candidate["completed_depth_max"],
+        "candidate_depth4_incomplete": candidate["depth4_incomplete"],
+        "candidate_timeout": candidate["timeout"],
+        "candidate_partial_moves": candidate["partial_moves"],
+        "candidate_partial_depths": candidate["partial_depths"],
+        "candidate_partial_changed": candidate["partial_changed"],
+        "candidate_nmp_attempts": candidate["nmp_attempts"],
+        "candidate_f_applications": candidate["f_applications"],
+        "candidate_elapsed_ns": candidate["elapsed_ns"],
+        "opponent_moves": opponent["moves"],
+        "opponent_move_sources": opponent["move_sources"],
+        "opponent_completed_depths": opponent["completed_depths"],
+        "opponent_completed_depth_mean": opponent["completed_depth_mean"],
+        "opponent_completed_depth_max": opponent["completed_depth_max"],
+        "opponent_depth4_incomplete": opponent["depth4_incomplete"],
+        "opponent_timeout": opponent["timeout"],
+        "opponent_partial_moves": opponent["partial_moves"],
+        "opponent_partial_depths": opponent["partial_depths"],
+        "opponent_partial_changed": opponent["partial_changed"],
+        "opponent_nmp_attempts": opponent["nmp_attempts"],
+        "opponent_f_applications": opponent["f_applications"],
+        "opponent_elapsed_ns": opponent["elapsed_ns"],
+    }
+    if error is not None:
         return {
-            **task,
+            **record,
             "outcome": "error",
             "winner": None,
             "reason": f"{type(error).__name__}: {error}",
             "plies": None,
-            "elapsed_seconds": round(time.monotonic() - started, 3),
         }
-    end = next((e for e in reversed(events) if e.get("event") == "game_end"), {})
-    candidate_turns = [
-        e
-        for e in events
-        if e.get("event") == "turn_result"
-        and e.get("policy") == str(task["candidate_policy"])
-        and e.get("applied")
-    ]
-    depths = [
-        int(str(e["completed_depth"]))
-        for e in candidate_turns
-        if e.get("completed_depth") is not None
-    ]
-    move_sources: dict[str, int] = {}
-    depth_counts: dict[str, int] = {}
-    for e in candidate_turns:
-        source = str(e.get("move_source"))
-        move_sources[source] = move_sources.get(source, 0) + 1
-        depth_key = (
-            "none" if e.get("completed_depth") is None else str(e["completed_depth"])
-        )
-        depth_counts[depth_key] = depth_counts.get(depth_key, 0) + 1
     return {
-        **task,
+        **record,
         "outcome": classify_outcome(end, candidate_side),
         "winner": end.get("winner"),
         "reason": end.get("reason"),
         "status": end.get("status"),
         "plies": end.get("ply"),
-        "elapsed_seconds": round(time.monotonic() - started, 3),
-        "completed_depth_mean": (
-            round(sum(depths) / len(depths), 3) if depths else None
-        ),
-        "completed_depth_max": max(depths) if depths else None,
-        "candidate_moves": len(candidate_turns),
-        "candidate_move_sources": move_sources,
-        "candidate_completed_depths": depth_counts,
     }
 
 
@@ -191,8 +318,13 @@ def _expected_tasks(
     opponent_policy: MoveSelectionPolicy,
     pairs: int,
     seed_base: int,
+    clock_settings: CliClockSettings = CLOCK_SETTINGS,
 ) -> list[dict[str, object]]:
-    """カードの全予定局を組順に返す読み取り操作。"""
+    """カードの全予定局を組順に返す読み取り操作。
+
+    時計設定も各局へ記録し、短時間選別と実戦条件の本判定を
+    結果ファイル上で取り違えないようにする。
+    """
     tasks: list[dict[str, object]] = []
     for pair_index in range(pairs):
         for candidate_side in ("sente", "gote"):
@@ -205,6 +337,8 @@ def _expected_tasks(
                     "candidate_side": candidate_side,
                     "candidate_policy": candidate_policy.name,
                     "opponent_policy": opponent_policy.name,
+                    "initial_time_ms": clock_settings.initial_time_ms,
+                    "byoyomi_ms": clock_settings.byoyomi_ms,
                 }
             )
     return tasks
@@ -251,6 +385,13 @@ def _load_done(
         ):
             if record.get(key) != task[key]:
                 raise ValueError(f"結果の条件が予定と一致しません: {game_id} {key}")
+        # 時計欄のない旧結果は既定条件（1分＋秒読み10秒）として照合する。
+        if (
+            record.get("initial_time_ms", CLOCK_SETTINGS.initial_time_ms)
+            != task["initial_time_ms"]
+            or record.get("byoyomi_ms", CLOCK_SETTINGS.byoyomi_ms) != task["byoyomi_ms"]
+        ):
+            raise ValueError(f"結果の条件が予定と一致しません: {game_id} clock")
         if record.get("outcome") not in ("win", "draw", "loss", "invalid", "error"):
             raise ValueError(f"結果のoutcomeが不正です: {game_id}")
         done[game_id] = record
@@ -277,6 +418,7 @@ def run_card(
     workers: int = WORKERS,
     batch_pairs: int = 10,
     early_stop: bool = False,
+    clock_settings: CliClockSettings = CLOCK_SETTINGS,
 ) -> dict[str, object]:
     """先後交換ペアの対局カードを実行し、結果を逐次保存する操作。
 
@@ -284,7 +426,9 @@ def run_card(
     pairsは組数（局数は2倍）、seed_baseは組seedの開始値、
     output_pathは結果JSON Linesの保存先（既存分は検証して再開する）、
     workersは並列数、batch_pairsは早期終了判定の区切り組数、
-    early_stopはSPRT証拠ラインで止めるかどうか。
+    early_stopはSPRT証拠ラインで止めるかどうか。clock_settingsは
+    対局時計で、既定は実戦条件の1分＋秒読み10秒。短時間選別では
+    宣言した時計を明示して渡す。
     戻り値: 勝敗数・得点率・LLR・所要秒・判定を含む要約辞書。
     副作用: 対局を実行し、結果をoutput_pathへ追記する（fsync付き）。
     前提: 同じseedの組では先後を入れ替えた2局を行い、序盤の偏りを消す。
@@ -295,7 +439,12 @@ def run_card(
         raise ValueError("pairs・workers・batch_pairsは正の整数が必要です")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     expected = _expected_tasks(
-        card_name, candidate_policy, opponent_policy, pairs, seed_base
+        card_name,
+        candidate_policy,
+        opponent_policy,
+        pairs,
+        seed_base,
+        clock_settings=clock_settings,
     )
     done = _load_done(output_path, expected)
 
@@ -359,5 +508,7 @@ def run_card(
         "decision": decision,
         "reasons": reasons,
         "elapsed_seconds": round(time.monotonic() - started, 1),
+        "initial_time_ms": clock_settings.initial_time_ms,
+        "byoyomi_ms": clock_settings.byoyomi_ms,
         "output_path": str(output_path),
     }

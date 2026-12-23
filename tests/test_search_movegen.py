@@ -102,6 +102,31 @@ class ControlledGenerationTests(unittest.TestCase):
         self.assertTrue(empty.completed)
         self.assertEqual(empty.moves, ())
 
+    def test_impossible_drops_do_not_copy_position(self):
+        """why: 持ち駒なし・占有・二歩・行き所なしの駒打ちは、局面を
+        コピーして試す前に除外し、合法手の集合と順序は変えない。"""
+        empty = Position(Board(), Side.SENTE)
+        original_copy = Position.copy
+        copies = []
+
+        def observe_copy(position):
+            copies.append(position)
+            return original_copy(position)
+
+        with patch.object(Position, "copy", observe_copy):
+            self.assertEqual(mg.legal_moves(empty), ())
+        self.assertEqual(copies, [])
+
+        p = Position(Board(), Side.SENTE)
+        p.board.set_piece(Square(5, 9), Piece(PieceType.KING, Side.SENTE))
+        p.board.set_piece(Square(5, 1), Piece(PieceType.KING, Side.GOTE))
+        p.board.set_piece(Square(5, 7), Piece(PieceType.PAWN, Side.SENTE))
+        p.sente_hand.add(BasicPieceType.PAWN)
+        drops = [move for move in mg.legal_moves(p) if isinstance(move, DropMove)]
+        self.assertTrue(drops)
+        self.assertTrue(all(move.destination.file != 5 for move in drops))
+        self.assertTrue(all(move.destination.rank != 1 for move in drops))
+
     def test_keeps_only_confirmed_moves(self):
         """盤上手・成り・駒打ちの確認途中で止まると未確定手を追加しない。
 

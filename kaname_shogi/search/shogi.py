@@ -7,6 +7,7 @@ from ..lv1_evaluation import evaluate_lv1
 from ..model import PieceType, Position, Side
 from ..move import BoardMove, Move
 from ..movegen import (
+    fast_movegen_scope,
     first_legal_move_controlled,
     is_in_check,
     legal_moves,
@@ -85,8 +86,30 @@ def order_moves(position: Position, moves: tuple[Move, ...]) -> tuple[Move, ...]
     return tuple(sorted(moves, key=key))
 
 
+def _null_move_position(position: Position) -> Position | None:
+    """手番だけを相手へ渡した局面を返す。王手されていればNone。
+
+    ヌルムーブ剪定（パス剪定）の材料である。盤面と持ち駒は変えず、
+    手番だけを入れ替えた複製を返す。王手されている局面ではパスは
+    あり得ない（王手を回避しなければならない）ためNoneを返し、
+    探索側は剪定を行わない。元局面は変更しない。
+    """
+    if is_in_check(position.board, position.side_to_move):
+        return None
+    passed = position.copy()
+    passed.side_to_move = (
+        Side.GOTE if position.side_to_move is Side.SENTE else Side.SENTE
+    )
+    return passed
+
+
 def make_operations(
-    perspective: Side, *, evaluation: str = "material", move_ordering: bool = False
+    perspective: Side,
+    *,
+    evaluation: str = "material",
+    move_ordering: bool = False,
+    null_move_pruning: bool = False,
+    fast_movegen: bool = True,
 ) -> SearchOperations[Position, Move]:
     """開始側perspectiveに視点を固定した将棋用操作セットを返す。
 
@@ -98,6 +121,12 @@ def make_operations(
             の最弱レベル「Lv1」で、詳細はlv1_evaluationモジュールを参照）。
         move_ordering: Trueなら合法手をorder_movesで並び替えて探索へ渡す。
             既定Falseでは生成順のままで、既存方式の挙動を変えない。
+        null_move_pruning: Trueならヌルムーブ剪定（パス剪定）を有効にする。
+            既定Falseでは既存方式の挙動を変えない。
+        fast_movegen: 合法手生成の高速化2件（不可能な駒打ち候補の
+            事前除外、玉位置キャッシュ参照）を使うかどうか。既定Trueは
+            従来の速度で、FalseはAlphaBeta4Lv1Orderedの高速化なしの
+            速度に戻す。選ぶ手と評価値はどちらでも変わらない。
 
     局面は引数として受け取り、元局面を変更しない。合法手生成と王手確認は
     既存規則へ委譲し、非終端の合法手を再利用する。履歴による終局は扱わない。
@@ -109,12 +138,26 @@ def make_operations(
         return _evaluate(position, perspective, evaluation)
 
     def inspect(position: Position) -> NodeInspection[Move]:
-        moves = legal_moves(position)
-        if move_ordering:
-            moves = order_moves(position, moves)
-        return _inspection(position, moves, perspective, evaluation)
+        with fast_movegen_scope(fast_movegen):
+            moves = legal_moves(position)
+            if move_ordering:
+                moves = order_moves(position, moves)
+            return _inspection(position, moves, perspective, evaluation)
 
-    return SearchOperations(inspect, position_after_move, evaluate)
+    def advance(position: Position, move: Move) -> Position:
+        with fast_movegen_scope(fast_movegen):
+            return position_after_move(position, move)
+
+    def null_move(position: Position) -> Position | None:
+        with fast_movegen_scope(fast_movegen):
+            return _null_move_position(position)
+
+    return SearchOperations(
+        inspect,
+        advance,
+        evaluate,
+        null_move=null_move if null_move_pruning else None,
+    )
 
 
 def _validate_evaluation(evaluation: str) -> str:
@@ -162,6 +205,8 @@ def make_controlled_operations(
     counters: SearchCounters | None = None,
     evaluation: str = "material",
     move_ordering: bool = False,
+    null_move_pruning: bool = False,
+    fast_movegen: bool = True,
 ) -> ControlledSearchOperations[Position, Move]:
     """開始側視点の将棋用制御付き操作セットを作る操作。
 
@@ -172,6 +217,11 @@ def make_controlled_operations(
             "lv1"（駒位置テーブル等の手作り評価。make_operations参照）。
         move_ordering: Trueなら合法手をorder_movesで並び替えて探索へ渡す。
             既定Falseでは生成順のままで、既存方式の挙動を変えない。
+        null_move_pruning: Trueならヌルムーブ剪定（パス剪定）を有効にする。
+            既定Falseでは既存方式の挙動を変えない。
+        fast_movegen: 合法手生成の高速化2件を使うかどうか。
+            make_operationsの同名引数と同じで、既定Trueは従来の速度、
+            Falseは高速化なしの速度に戻す。
 
     戻り値:
         同じSearchControlで準備・合法手調査・遷移を行う操作セット。
@@ -194,9 +244,10 @@ def make_controlled_operations(
         # 予備手は生成順の最初の合法手のままにする。深さ1の根候補が
         # 一つも評価完了しないまま停止した場合だけ使われ、通常の予算では
         # 起きないため、並び替えの対象にしない。
-        result = first_legal_move_controlled(
-            position, control=control, protect_first_legal=True
-        )
+        with fast_movegen_scope(fast_movegen):
+            result = first_legal_move_controlled(
+                position, control=control, protect_first_legal=True
+            )
         if not result.completed:
             return _interrupted(control)
         return PreparedRoot(result.moves[0] if result.moves else None)
@@ -206,27 +257,39 @@ def make_controlled_operations(
     ) -> NodeInspection[Move] | SearchInterrupted:
         if counters is not None:
             counters.normal_nodes += 1
-        result = legal_moves_controlled(
-            position, control=control, include_target=False, protect_first_legal=False
-        )
-        if not result.completed:
-            return _interrupted(control)
-        moves = order_moves(position, result.moves) if move_ordering else result.moves
-        return _inspection(position, moves, perspective, evaluation)
+        with fast_movegen_scope(fast_movegen):
+            result = legal_moves_controlled(
+                position,
+                control=control,
+                include_target=False,
+                protect_first_legal=False,
+            )
+            if not result.completed:
+                return _interrupted(control)
+            moves = (
+                order_moves(position, result.moves) if move_ordering else result.moves
+            )
+            return _inspection(position, moves, perspective, evaluation)
 
     def advance(
         position: Position, move: Move, control: SearchControl
     ) -> AdvancedNode[Position] | SearchInterrupted:
-        result = position_after_move_controlled(position, move, control=control)
+        with fast_movegen_scope(fast_movegen):
+            result = position_after_move_controlled(position, move, control=control)
         if not result.completed:
             return _interrupted(control)
         return AdvancedNode(result.position)
+
+    def null_move(position: Position) -> Position | None:
+        with fast_movegen_scope(fast_movegen):
+            return _null_move_position(position)
 
     return ControlledSearchOperations(
         prepare,
         inspect,
         advance,
         lambda position: _evaluate(position, perspective, evaluation),
+        null_move=null_move if null_move_pruning else None,
     )
 
 

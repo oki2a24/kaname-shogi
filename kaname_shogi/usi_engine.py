@@ -47,6 +47,25 @@ _USI_DIFFICULTY_VALUES = {
     # AlphaBeta4Lv1Orderedは深さ4・Lv1手作り評価のまま、駒取り・
     # 成り優先の手の並び替えだけを加えた方式である。
     "alphabeta4lv1ordered": MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED,
+    # AlphaBeta4Lv1OrderedNmpは並び替え方式にヌルムーブ剪定
+    # （パス剪定）だけを加えた未測定の候補方式である。
+    "alphabeta4lv1orderednmp": (
+        MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP
+    ),
+    # AlphaBeta4Lv1OrderedFastは並び替え方式に合法手生成の高速化2件
+    # だけを加えた方式である。Orderedは高速化なしのまま。
+    # 2026-12-23の選別20局でOrderedに18勝2敗し最上位に置いた
+    # （本判定なし、実戦条件の勝率は未測定。docs/methods.md）。
+    "alphabeta4lv1orderedfast": (
+        MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST
+    ),
+    # AlphaBeta4Lv1OrderedFastA2FはFast基盤にA2（深さ3反復では
+    # 残り深さ2のヌルムーブ剪定を禁止）とF（前回反復の応手再利用）を
+    # 加えた未測定の候補方式である。強さ順には組み込まず、
+    # OrderedNmpの直後に置く。初期選択はFastのまま変えない。
+    "alphabeta4lv1orderedfasta2f": (
+        MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F
+    ),
     # 旧設定名を受け入れながら、選択欄はUの集計方法が分かる名称にする。
     "materialundefendedpiece": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
     "materialundefendedpiececount": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
@@ -342,7 +361,9 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
     lock = Lock()
     input_failures = []
     state = _UsiEngineState()
-    configured_policy = MoveSelectionPolicy.RANDOM
+    # 既定値はUSI宣言のdefault（AlphaBeta4Lv1OrderedFast）と揃える。
+    # GUIがsetoptionを送らなくても宣言どおりFastで指すためである。
+    configured_policy = MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST
     game_policy = None
     active = None
     primary_error = None
@@ -421,9 +442,21 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
                     # 2026-12-16〜17の並び替え対局測定（本判定80局で
                     # AlphaBeta4Lv1Orderedが53勝3分24敗、得点率0.681で
                     # 採用）の結果に基づく（docs/methods.md）。
-                    # GUI初期選択は2番目のAlphaBeta4Lv1になる。
-                    "option name Difficulty type combo default Random "
+                    # 2026-12-23にFast対Orderedの選別20局（Fastが
+                    # 18勝2敗）で区切り、本判定は行わずFastを最上位へ
+                    # 移した。実戦条件の勝率は未測定である。
+                    # GUI初期選択は位置任せ（従来は2番目）にせず、
+                    # 既定値をFastに明示する。要がOrderedに55手で勝ち
+                    # 弱い・不自然と言ったため、次の対戦相手である
+                    # Fastを開いたときに選ばれている状態にする。
+                    # 候補のOrderedNmpは強さ順に組み込まず、
+                    # AlphaBeta4Lv1の直後に残す。
+                    "option name Difficulty type combo "
+                    "default AlphaBeta4Lv1OrderedFast "
+                    "var AlphaBeta4Lv1OrderedFast "
                     "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 "
+                    "var AlphaBeta4Lv1OrderedNmp "
+                    "var AlphaBeta4Lv1OrderedFastA2F "
                     "var AlphaBeta2Lv1 "
                     "var AlphaBeta3Lv1 var TwoPlyMaterial "
                     "var AlphaBeta4 "

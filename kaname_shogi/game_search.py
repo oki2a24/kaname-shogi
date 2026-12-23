@@ -7,6 +7,7 @@ from . import movegen
 from .model import Position
 from .move import Move
 from .search import iterative_deepening, shogi
+from .search.diagnostics import SearchCounters
 from .search.result import ControlledCompletion
 from .search_control import SearchControl
 
@@ -43,12 +44,37 @@ _LV1_DEPTHS = {
     movegen.MoveSelectionPolicy.THREE_PLY_ALPHA_BETA_LV1: 3,
     _LV1_POLICY: 4,
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED: 4,
+    movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP: 4,
+    movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST: 4,
+    movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F: 4,
 }
 # 手の並び替えを有効化する方式。深さ・評価はAlphaBeta4Lv1と揃え、
 # 並び替えだけの効果を分けて測れるようにする。
 _ORDERED_POLICIES = frozenset(
+    {
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED,
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP,
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST,
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F,
+    }
+)
+# 合法手生成の高速化2件を使わない方式。AlphaBeta4Lv1Orderedだけが
+# 高速化なしの速度を保ち、Fast方式（高速化あり）との直接対局で
+# 高速化だけの差を測れるようにする。他の方式は従来どおり高速化あり。
+_SLOW_MOVEGEN_POLICIES = frozenset(
     {movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED}
 )
+# ヌルムーブ剪定（パス剪定）を有効化する方式。深さ・評価・並び替えは
+# AlphaBeta4Lv1Orderedと揃え、剪定だけの効果を分けて測れるようにする。
+_NMP_POLICIES = frozenset(
+    {
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP,
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F,
+    }
+)
+# A2+F候補方式。Fast基盤に、深さ3反復での残り深さ2剪定禁止（A2）と
+# 前回反復の応手再利用（F）を加える。既存方式は変更しない。
+_A2F_POLICY = movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F
 _QUIESCENCE_DEPTHS = {
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2: 2,
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4: 4,
@@ -72,6 +98,11 @@ class GameSearchResult:
     completed_depth: int | None
     used_fallback: bool | None
     used_partial: bool = False
+    # 部分採用した中断反復の深さ・前回完了手からの変更有無と、
+    # A2+F方式の剪定・応手再利用カウンタ（記録専用）。
+    partial_depth: int | None = None
+    partial_changed: bool | None = None
+    search_counters: dict[str, object] | None = None
 
 
 def _pruning_for(policy: movegen.MoveSelectionPolicy) -> bool:
@@ -113,13 +144,20 @@ def choose_move(
             position.side_to_move,
             evaluation="lv1",
             move_ordering=policy in _ORDERED_POLICIES,
+            null_move_pruning=policy in _NMP_POLICIES,
+            fast_movegen=policy not in _SLOW_MOVEGEN_POLICIES,
         )
     else:
         operations = shogi.make_operations(position.side_to_move)
     last = None
     max_depth = _LV1_DEPTHS.get(policy, 4)
+    a2f_kwargs = (
+        {"a2_null_move": True, "reuse_root_responses": True}
+        if policy is _A2F_POLICY
+        else {}
+    )
     for record in iterative_deepening.search(
-        position, max_depth, operations, pruning=pruning
+        position, max_depth, operations, pruning=pruning, **a2f_kwargs
     ):
         last = record
     if last is None:
@@ -159,6 +197,8 @@ def search_move_detailed(
                 position.side_to_move,
                 evaluation="lv1",
                 move_ordering=policy in _ORDERED_POLICIES,
+                null_move_pruning=policy in _NMP_POLICIES,
+                fast_movegen=policy not in _SLOW_MOVEGEN_POLICIES,
             )
         else:
             operations = shogi.make_controlled_operations(position.side_to_move)
@@ -167,8 +207,23 @@ def search_move_detailed(
         operations = shogi.make_quiescence_operations(
             position.side_to_move, additional_depth
         )
+    counters = SearchCounters() if policy is _A2F_POLICY else None
+    a2f_kwargs = (
+        {
+            "a2_null_move": True,
+            "reuse_root_responses": True,
+            "counters": counters,
+        }
+        if policy is _A2F_POLICY
+        else {}
+    )
     result = iterative_deepening.search_controlled(
-        position, _LV1_DEPTHS.get(policy, 4), operations, control, pruning=pruning
+        position,
+        _LV1_DEPTHS.get(policy, 4),
+        operations,
+        control,
+        pruning=pruning,
+        **a2f_kwargs,
     )
     if result.completion in (
         ControlledCompletion.COMPLETE,
@@ -197,6 +252,9 @@ def search_move_detailed(
         None if result.last_completed is None else result.last_completed.depth,
         used_fallback,
         result.used_evaluated_partial,
+        partial_depth=result.interrupted_depth,
+        partial_changed=result.partial_changed,
+        search_counters=None if counters is None else counters.to_record(),
     )
 
 
