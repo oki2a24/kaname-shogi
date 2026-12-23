@@ -272,7 +272,6 @@ class OrderedPolicyTests(unittest.TestCase):
             Side.SENTE,
             evaluation="lv1",
             move_ordering=True,
-            null_move_pruning=False,
             fast_movegen=False,
         )
         self.assertEqual(search_controlled.call_args.args[1], 4)
@@ -301,7 +300,6 @@ class OrderedPolicyTests(unittest.TestCase):
             Side.SENTE,
             evaluation="lv1",
             move_ordering=True,
-            null_move_pruning=False,
             fast_movegen=False,
         )
         self.assertIn(move, legal_moves(position))
@@ -331,8 +329,7 @@ class OrderedPolicyTests(unittest.TestCase):
         )
         self.assertIn(
             "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
-            "var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp "
-            "var AlphaBeta4Lv1OrderedFastA2F var AlphaBeta2Lv1 var AlphaBeta3Lv1",
+            "var AlphaBeta4Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1",
             option_line,
         )
 

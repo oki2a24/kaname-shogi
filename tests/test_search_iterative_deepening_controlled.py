@@ -277,7 +277,6 @@ class ControlledIterativeTests(unittest.TestCase):
                     preferred_move=None,
                     real=real,
                     calls=calls,
-                    **kwargs,
                 ):
                     calls.append((depth, preferred_move))
                     return real(
@@ -286,7 +285,6 @@ class ControlledIterativeTests(unittest.TestCase):
                         ops,
                         active_control,
                         preferred_move=preferred_move,
-                        **kwargs,
                     )
 
                 with patch.object(module, "search_controlled", side_effect=observed):

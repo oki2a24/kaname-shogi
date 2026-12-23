@@ -55,20 +55,11 @@ class MoveSelectionPolicy(Enum):
     # 並び替えだけを加えた方式。AlphaBeta4Lv1との差を測るため、
     # 深さと評価は揃える。
     FOUR_PLY_ALPHA_BETA_LV1_ORDERED = auto()
-    # 深さ上限4・Lv1手作り評価・手の並び替えのまま、ヌルムーブ剪定
-    # （パス剪定）だけを加えた方式。並び替え方式との差を測るため、
-    # 深さと評価と並び替えは揃える。
-    FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP = auto()
     # 深さ上限4・Lv1手作り評価・手の並び替えのまま、合法手生成の
     # 高速化2件（不可能な駒打ち候補の事前除外、玉位置キャッシュ）を
     # 有効にした方式。AlphaBeta4Lv1Orderedは高速化なしのまま残し、
-    # 高速化だけの差を直接対局で測れるようにする。未測定の候補。
+    # 高速化だけの差を直接対局で測れるようにする。
     FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST = auto()
-    # Fast基盤にA2（深さ3反復では残り深さ2のヌルムーブ剪定を禁止し、
-    # 深さ4反復でのみ現行条件）とF（前回反復の応手を根直下で
-    # 先頭へ移す並び替え）を加えた候補方式。未測定。
-    # 勝ってもヌルムーブ剪定単独の成功とは呼ばず、束ね全体の成果とする。
-    FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F = auto()
     MATERIAL_ROOK_MOBILITY = auto()
     MATERIAL_KING_SAFETY_MATERIAL_ONLY = auto()
     MATERIAL_KING_SAFETY = auto()

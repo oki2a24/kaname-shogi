@@ -152,7 +152,6 @@ class FastPolicyTests(unittest.TestCase):
         cases = (
             (_fast_policy(), True),
             (MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED, False),
-            (MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP, True),
         )
         for policy, fast_movegen in cases:
             with patch.object(
@@ -167,9 +166,6 @@ class FastPolicyTests(unittest.TestCase):
                 Side.SENTE,
                 evaluation="lv1",
                 move_ordering=True,
-                null_move_pruning=(
-                    policy is MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP
-                ),
                 fast_movegen=fast_movegen,
             )
             self.assertIn(move, legal_moves(position))
@@ -194,7 +190,6 @@ class FastPolicyTests(unittest.TestCase):
             Side.SENTE,
             evaluation="lv1",
             move_ordering=True,
-            null_move_pruning=False,
             fast_movegen=True,
         )
         self.assertIn(result.response.move, legal_moves(position))
@@ -225,8 +220,7 @@ class FastPolicyTests(unittest.TestCase):
         self.assertIn(
             "type combo default AlphaBeta4Lv1OrderedFast "
             "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
-            "var AlphaBeta4Lv1 var AlphaBeta4Lv1OrderedNmp "
-            "var AlphaBeta4Lv1OrderedFastA2F var AlphaBeta2Lv1",
+            "var AlphaBeta4Lv1 var AlphaBeta2Lv1",
             option_line,
         )
 
@@ -274,13 +268,13 @@ class FastPolicyTests(unittest.TestCase):
         新方式を使えない誤りを検出するため。
         """
         outputs = []
-        answers = iter(["17", "1"])
+        answers = iter(["16", "1"])
         policy = cli.choose_move_selection_policy(
             input_fn=lambda: next(answers), output_fn=outputs.append
         )
         self.assertEqual(policy, _fast_policy())
         self.assertIn(
-            "17: 探索手数：αβ最大4手＋Lv1手作り評価＋並び替え＋高速化", outputs[0]
+            "16: 探索手数：αβ最大4手＋Lv1手作り評価＋並び替え＋高速化", outputs[0]
         )
 
 

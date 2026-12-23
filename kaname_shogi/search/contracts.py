@@ -31,10 +31,6 @@ class SearchOperations[N, M]:
     inspect: Callable[[N], NodeInspection[M]]
     advance: Callable[[N, M], N]
     evaluate: Callable[[N], Score]
-    # ヌルムーブ剪定用。手番だけを相手へ渡した局面を返す。
-    # 王手されている等でパスが許されない局面ではNoneを返す。
-    # None（既定）ならヌルムーブ剪定を行わない。
-    null_move: Callable[[N], N | None] | None = None
 
 
 @dataclass(frozen=True)
@@ -73,8 +69,6 @@ class ControlledSearchOperations[N, M]:
     inspect: Callable[[N, SearchControl], NodeInspection[M] | SearchInterrupted]
     advance: Callable[[N, M, SearchControl], AdvancedNode[N] | SearchInterrupted]
     evaluate: Callable[[N], Score]
-    # ヌルムーブ剪定用。SearchOperations.null_moveと同じ契約。
-    null_move: Callable[[N], N | None] | None = None
     search_leaf: (
         Callable[
             [N, NodeInspection[M], Score | None, Score | None, SearchControl],

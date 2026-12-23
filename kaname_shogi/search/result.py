@@ -94,10 +94,6 @@ class ControlledSearchResult[M]:
     move: M | None
     last_completed: IterationResult[M] | None
     used_evaluated_partial: bool = False
-    # 部分採用した中断反復の深さと、前回完了手から変わったかどうか。
-    # 部分採用でない場合と、完了記録がない場合はNone。
-    interrupted_depth: int | None = None
-    partial_changed: bool | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.completion, ControlledCompletion):
