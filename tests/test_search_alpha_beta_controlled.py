@@ -6,6 +6,7 @@ from dataclasses import replace
 from search_tree_support import TreeNode, controlled_operations, two_level
 
 from kaname_shogi.search import alpha_beta
+from kaname_shogi.search.diagnostics import SearchCounters
 from kaname_shogi.search.result import SearchInterrupted, SearchResult
 from kaname_shogi.search_control import SearchControl, SearchSignal
 from kaname_shogi.time_management import SearchBudget
@@ -309,3 +310,65 @@ class ControlledAlphaBetaTests(unittest.TestCase):
             for suppress in (False, True):
                 with self.subTest(phase=phase, suppress=suppress):
                     run_case(phase, suppress)
+
+
+class ControlledWiringTests(unittest.TestCase):
+    def test_a2f_arguments_reach_core_through_controlled_path(self):
+        """対局経路でA2禁止・F応手・カウンタが探索本体へ届く。
+
+        why: 2026-12-23の本判定でalpha_beta.search_controlledが
+        A2/F/カウンタ引数を渡さず、候補が動かないまま約7時間
+        測り続けた配線漏れの再発を検出するため。
+        """
+
+        def branch(label, score, values):
+            return TreeNode(
+                label,
+                (0, score),
+                False,
+                tuple(
+                    (
+                        move,
+                        TreeNode(
+                            label + move,
+                            (0, value),
+                            True,
+                            (("next", TreeNode(label + move + "0", (0, value))),),
+                        ),
+                    )
+                    for move, value in values
+                ),
+            )
+
+        root = TreeNode(
+            "root",
+            children=(
+                ("A", branch("A", 0, (("x", 0), ("y", 5)))),
+                ("B", branch("B", -1000, (("x", -1000), ("y", -900)))),
+            ),
+        )
+        ops = replace(
+            controlled_operations(),
+            null_move=lambda node: TreeNode(
+                node.label + "-null", node.score, not node.maximizing
+            ),
+        )
+        for forbid, want_attempts in ((False, True), (True, False)):
+            counters = SearchCounters()
+            collected = {}
+            r = alpha_beta.search_controlled(
+                root,
+                3,
+                ops,
+                SearchControl(None, 0),
+                forbid_null_remaining_two=forbid,
+                response_map={"A": "y"},
+                collect_responses=collected,
+                counters=counters,
+                iteration_depth=3,
+            )
+            self.assertIsInstance(r, SearchResult)
+            attempts = sum(c["attempts"] for c in counters.nmp_attempts.values())
+            self.assertEqual(attempts > 0, want_attempts, (forbid, counters))
+            self.assertGreater(counters.f_applications, 0)
+            self.assertIn("A", collected)

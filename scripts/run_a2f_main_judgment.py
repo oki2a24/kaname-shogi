@@ -79,6 +79,30 @@ def final_decision(*, wins: int, draws: int, losses: int, cap_reached: bool) -> 
     return "continue"
 
 
+def screening_counters_active(path: Path) -> bool:
+    """選別記録で候補のF適用とNMP試行が実際に起きたか返す読み取り操作。
+
+    引数: pathは選別JSONL。戻り値: 全局合計でF適用>0かつ
+    NMP試行>0ならTrue。副作用: なし。
+    前提: 2026-12-23の配線漏れ（候補が動かないまま本判定へ
+    進んだ）の再発防止として、両カウンタが0でないことを
+    本判定へ進む機械的な条件にする。強さの判定には使わない。
+    """
+    f_total = 0
+    nmp_total = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        f_total += int(row.get("candidate_f_applications") or 0)
+        attempts = row.get("candidate_nmp_attempts") or {}
+        if isinstance(attempts, dict):
+            for counts in attempts.values():
+                if isinstance(counts, dict):
+                    nmp_total += int(counts.get("attempts") or 0)
+    return f_total > 0 and nmp_total > 0
+
+
 def _write_state(
     *,
     status: str,
@@ -134,6 +158,15 @@ def main() -> int:
         summaries["screening"] = {**screening, "decision": "screening-incomplete"}
         _write_state(status="screening-incomplete", summaries=summaries, final=None)
         print("選別が20局に到達していないため本判定へ進まない", flush=True)
+        return 2
+
+    if not screening_counters_active(OUTPUT_DIR / "screening.jsonl"):
+        summaries["screening"] = {**screening, "decision": "screening-counter-zero"}
+        _write_state(status="screening-counter-zero", summaries=summaries, final=None)
+        print(
+            "選別で候補のF適用またはNMP試行が0のため本判定へ進まず報告する",
+            flush=True,
+        )
         return 2
 
     # 要約内のdecisionは既存adoption_decisionの値であり選別では使わない。

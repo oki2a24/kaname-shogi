@@ -62,5 +62,15 @@ def search_controlled[N, M](
     操作の非破壊契約を前提とし、故障をそのまま伝える。準備と反復は行わない。
     """
     return core.search_controlled(
-        node, depth, operations, control, pruning=True, preferred_move=preferred_move
+        node,
+        depth,
+        operations,
+        control,
+        pruning=True,
+        preferred_move=preferred_move,
+        forbid_null_remaining_two=forbid_null_remaining_two,
+        response_map=response_map,
+        collect_responses=collect_responses,
+        counters=counters,
+        iteration_depth=iteration_depth,
     )

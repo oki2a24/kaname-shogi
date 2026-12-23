@@ -82,3 +82,37 @@ class FinalDecisionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScreeningCounterGateTests(unittest.TestCase):
+    def test_counter_gate_requires_f_and_nmp_activity(self):
+        """選別記録でF適用とNMP試行の両方が0でない場合だけ進める。
+
+        why: 配線漏れで候補が動いていない実行を本判定へ進めない
+        機械的な開始条件にするため（2026-12-23の再発防止）。
+        """
+        import json
+        import tempfile
+
+        def write(rows):
+            f = tempfile.NamedTemporaryFile(
+                "w", suffix=".jsonl", delete=False, encoding="utf-8"
+            )
+            for row in rows:
+                f.write(json.dumps(row) + "\n")
+            f.close()
+            return Path(f.name)
+
+        zero = write([{"candidate_f_applications": 0, "candidate_nmp_attempts": {}}])
+        self.assertFalse(runner.screening_counters_active(zero))
+        active = write(
+            [
+                {
+                    "candidate_f_applications": 3,
+                    "candidate_nmp_attempts": {"iter4_own_rem2": {"attempts": 2}},
+                },
+            ]
+        )
+        self.assertTrue(runner.screening_counters_active(active))
+        f_only = write([{"candidate_f_applications": 3, "candidate_nmp_attempts": {}}])
+        self.assertFalse(runner.screening_counters_active(f_only))
