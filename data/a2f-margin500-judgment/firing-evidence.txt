@@ -1,0 +1,11 @@
+checked_at=2026-12-25T17:35+09:00
+head=f4b4f1f
+power=AC
+competing_measurement=none
+firing_positions=6 sparse positions via game_search.search_move_detailed
+nmp_attempts_total=200
+iter4_own_rem2_attempts=18
+iter3_rem2_attempts=0
+f_applications_total=51
+remaining_two_min_excess=1885
+remaining_two_suppressed_300_499=0

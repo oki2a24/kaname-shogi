@@ -1,0 +1,53 @@
+{
+  "status": "main-completed",
+  "updated_at": "2026-12-25T23:46:49+0900",
+  "summaries": {
+    "screening": {
+      "card": "screening-a2f-margin500-vs-fast",
+      "games": 20,
+      "wins": 10,
+      "draws": 1,
+      "losses": 9,
+      "invalid": 0,
+      "score_rate": 0.525,
+      "llr": -0.07642943528969504,
+      "decision": "screening-confirmed",
+      "reasons": {
+        "checkmate": 18,
+        "perpetual_check_loss": 1,
+        "repetition": 1
+      },
+      "elapsed_seconds": 950.4,
+      "initial_time_ms": 0,
+      "byoyomi_ms": 5000,
+      "output_path": "data/a2f-margin500-judgment/screening.jsonl",
+      "counters": {
+        "f_applications": 953,
+        "nmp_attempts": 243,
+        "iter3_rem2_attempts": 0,
+        "remaining_two_min_excess": 551,
+        "remaining_two_suppressed_300_499": 14
+      }
+    },
+    "main": {
+      "card": "main-a2f-margin500-vs-fast",
+      "games": 120,
+      "wins": 47,
+      "draws": 11,
+      "losses": 62,
+      "invalid": 0,
+      "score_rate": 0.4375,
+      "llr": -3.6325257664039707,
+      "decision": "reject-a2f-margin500",
+      "reasons": {
+        "checkmate": 109,
+        "repetition": 11
+      },
+      "elapsed_seconds": 21422.4,
+      "initial_time_ms": 60000,
+      "byoyomi_ms": 10000,
+      "output_path": "data/a2f-margin500-judgment/main.jsonl"
+    }
+  },
+  "final_decision": "reject-a2f-margin500"
+}

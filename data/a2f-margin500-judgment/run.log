@@ -1,0 +1,11 @@
+screening-a2f-margin500-vs-fast: 20局 10勝1分9敗（無効0） 得点率0.525 LLR-0.076 reject
+{"card": "screening-a2f-margin500-vs-fast", "games": 20, "wins": 10, "draws": 1, "losses": 9, "invalid": 0, "score_rate": 0.525, "llr": -0.07642943528969504, "decision": "reject", "reasons": {"checkmate": 18, "perpetual_check_loss": 1, "repetition": 1}, "elapsed_seconds": 950.4, "initial_time_ms": 0, "byoyomi_ms": 5000, "output_path": "data/a2f-margin500-judgment/screening.jsonl"}
+main-a2f-margin500-vs-fast: 20局 7勝1分12敗（無効0） 得点率0.375 LLR-0.983 continue
+main-a2f-margin500-vs-fast: 40局 17勝3分20敗（無効0） 得点率0.463 LLR-0.909 continue
+main-a2f-margin500-vs-fast: 60局 24勝5分31敗（無効0） 得点率0.442 LLR-1.741 continue
+main-a2f-margin500-vs-fast: 80局 32勝8分40敗（無効0） 得点率0.450 LLR-2.119 continue
+main-a2f-margin500-vs-fast: 100局 41勝9分50敗（無効0） 得点率0.455 LLR-2.498 continue
+main-a2f-margin500-vs-fast: 120局 47勝11分62敗（無効0） 得点率0.438 LLR-3.633 reject
+{"card": "main-a2f-margin500-vs-fast", "games": 120, "wins": 47, "draws": 11, "losses": 62, "invalid": 0, "score_rate": 0.4375, "llr": -3.6325257664039707, "decision": "reject", "reasons": {"checkmate": 109, "repetition": 11}, "elapsed_seconds": 21422.4, "initial_time_ms": 60000, "byoyomi_ms": 10000, "output_path": "data/a2f-margin500-judgment/main.jsonl"}
+本判定が完了した。最終判定: reject-a2f-margin500
+EXIT=0
