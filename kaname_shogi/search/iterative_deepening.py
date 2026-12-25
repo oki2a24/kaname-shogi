@@ -84,6 +84,7 @@ def search[N, M](
     a2_null_move: bool = False,
     reuse_root_responses: bool = False,
     counters: SearchCounters | None = None,
+    null_remaining_two_margin: int = 300,
 ) -> Iterator[IterationResult[M]]:
     """開始局面を深さ1から上限まで探索し、完了記録のイテレーターを返す。
 
@@ -98,7 +99,8 @@ def search[N, M](
     a2_null_moveは深さ4未満の反復で残り深さ2のヌルムーブ剪定を
     禁止し、深さ4反復でのみ現行条件を使う（A2）。
     reuse_root_responsesは前回反復の応手を根直下で先頭へ移す（F）。
-    countersは記録専用。
+    countersは記録専用。null_remaining_two_marginは残り深さ2の
+    境界超過要求で、既定300、候補方式だけ500を渡す。
     手なしなら一件で終了。例外は伝播し、未完了記録は渡さない。
     累計は完了反復だけ。渡した記録と結果を変更せず最新の参照を切り替える。
     """
@@ -121,6 +123,7 @@ def search[N, M](
                 collect_responses=collected,
                 counters=counters,
                 iteration_depth=depth,
+                null_remaining_two_margin=null_remaining_two_margin,
             ),
             lambda: None,
             reuse_root_responses=reuse_root_responses,
@@ -145,6 +148,7 @@ def search_controlled[N, M](
     a2_null_move: bool = False,
     reuse_root_responses: bool = False,
     counters: SearchCounters | None = None,
+    null_remaining_two_margin: int = 300,
 ) -> ControlledSearchResult[M]:
     """予備手を一度準備し、制御付き反復探索の最終結果を一件返す同期操作。
 
@@ -220,6 +224,7 @@ def search_controlled[N, M](
             collect_responses=collected,
             counters=counters,
             iteration_depth=depth,
+            null_remaining_two_margin=null_remaining_two_margin,
         )
 
     current_depth = 0

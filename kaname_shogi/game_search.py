@@ -47,6 +47,7 @@ _LV1_DEPTHS = {
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP: 4,
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST: 4,
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F: 4,
+    movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F_MARGIN500: 4,
 }
 # 手の並び替えを有効化する方式。深さ・評価はAlphaBeta4Lv1と揃え、
 # 並び替えだけの効果を分けて測れるようにする。
@@ -56,6 +57,7 @@ _ORDERED_POLICIES = frozenset(
         movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP,
         movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST,
         movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F,
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F_MARGIN500,
     }
 )
 # 合法手生成の高速化2件を使わない方式。AlphaBeta4Lv1Orderedだけが
@@ -70,11 +72,17 @@ _NMP_POLICIES = frozenset(
     {
         movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP,
         movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F,
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F_MARGIN500,
     }
 )
 # A2+F候補方式。Fast基盤に、深さ3反復での残り深さ2剪定禁止（A2）と
 # 前回反復の応手再利用（F）を加える。既存方式は変更しない。
 _A2F_POLICY = movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F
+# A2+Fマージン500候補方式。A2+Fとの差は残り深さ2マージンだけ。
+_A2F_MARGIN500_POLICY = (
+    movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F_MARGIN500
+)
+_A2F_POLICIES = frozenset({_A2F_POLICY, _A2F_MARGIN500_POLICY})
 _QUIESCENCE_DEPTHS = {
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q2: 2,
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_Q4: 4,
@@ -152,8 +160,14 @@ def choose_move(
     last = None
     max_depth = _LV1_DEPTHS.get(policy, 4)
     a2f_kwargs = (
-        {"a2_null_move": True, "reuse_root_responses": True}
-        if policy is _A2F_POLICY
+        {
+            "a2_null_move": True,
+            "reuse_root_responses": True,
+            "null_remaining_two_margin": (
+                500 if policy is _A2F_MARGIN500_POLICY else 300
+            ),
+        }
+        if policy in _A2F_POLICIES
         else {}
     )
     for record in iterative_deepening.search(
@@ -207,14 +221,17 @@ def search_move_detailed(
         operations = shogi.make_quiescence_operations(
             position.side_to_move, additional_depth
         )
-    counters = SearchCounters() if policy is _A2F_POLICY else None
+    counters = SearchCounters() if policy in _A2F_POLICIES else None
     a2f_kwargs = (
         {
             "a2_null_move": True,
             "reuse_root_responses": True,
             "counters": counters,
+            "null_remaining_two_margin": (
+                500 if policy is _A2F_MARGIN500_POLICY else 300
+            ),
         }
-        if policy is _A2F_POLICY
+        if policy in _A2F_POLICIES
         else {}
     )
     result = iterative_deepening.search_controlled(

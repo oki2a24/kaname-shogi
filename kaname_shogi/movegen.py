@@ -69,6 +69,10 @@ class MoveSelectionPolicy(Enum):
     # 先頭へ移す並び替え）を加えた候補方式。未測定。
     # 勝ってもヌルムーブ剪定単独の成功とは呼ばず、束ね全体の成果とする。
     FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F = auto()
+    # A2+Fの残り深さ2マージンを300から500へ変えた候補方式。
+    # 対局判定専用で、USI Difficulty・通常CLIへは公開しない。
+    # 勝っても束ね全体の成果とし、配置は判定後の別判断とする。
+    FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F_MARGIN500 = auto()
     MATERIAL_ROOK_MOBILITY = auto()
     MATERIAL_KING_SAFETY_MATERIAL_ONLY = auto()
     MATERIAL_KING_SAFETY = auto()

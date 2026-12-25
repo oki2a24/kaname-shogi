@@ -856,6 +856,7 @@ def _summary_policy_order(config: ComparisonConfig) -> tuple[MoveSelectionPolicy
             MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_NMP,
             MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST,
             MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F,
+            MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_A2F_MARGIN500,
             MoveSelectionPolicy.MATERIAL_ROOK_MOBILITY,
             MoveSelectionPolicy.MATERIAL_KING_SAFETY_MATERIAL_ONLY,
             MoveSelectionPolicy.MATERIAL_KING_SAFETY,

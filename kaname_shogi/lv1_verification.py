@@ -168,11 +168,24 @@ def _policy_turn_summary(
             partial_changed += 1
     nmp_attempts: dict[str, dict[str, int]] = {}
     f_applications = 0
+    nmp_remaining_two_min_excess: int | None = None
+    nmp_remaining_two_suppressed_300_499 = 0
     for e in turns:
         counters = e.get("search_counters")
         if not isinstance(counters, dict):
             continue
         f_applications += int(str(counters.get("f_applications", 0)))
+        excess = counters.get("nmp_remaining_two_min_excess")
+        if excess is not None:
+            excess_value = int(str(excess))
+            if (
+                nmp_remaining_two_min_excess is None
+                or excess_value < nmp_remaining_two_min_excess
+            ):
+                nmp_remaining_two_min_excess = excess_value
+        nmp_remaining_two_suppressed_300_499 += int(
+            str(counters.get("nmp_remaining_two_suppressed_300_499", 0))
+        )
         attempts = counters.get("nmp_attempts")
         if isinstance(attempts, dict):
             for key, counts in attempts.items():
@@ -206,6 +219,8 @@ def _policy_turn_summary(
         "partial_changed": partial_changed,
         "nmp_attempts": nmp_attempts,
         "f_applications": f_applications,
+        "nmp_remaining_two_min_excess": nmp_remaining_two_min_excess,
+        "nmp_remaining_two_suppressed_300_499": (nmp_remaining_two_suppressed_300_499),
         "elapsed_ns": sum(int(str(e.get("elapsed_ns", 0))) for e in turns),
     }
 
@@ -279,6 +294,12 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
         "candidate_partial_changed": candidate["partial_changed"],
         "candidate_nmp_attempts": candidate["nmp_attempts"],
         "candidate_f_applications": candidate["f_applications"],
+        "candidate_nmp_remaining_two_min_excess": candidate[
+            "nmp_remaining_two_min_excess"
+        ],
+        "candidate_nmp_remaining_two_suppressed_300_499": candidate[
+            "nmp_remaining_two_suppressed_300_499"
+        ],
         "candidate_elapsed_ns": candidate["elapsed_ns"],
         "opponent_moves": opponent["moves"],
         "opponent_move_sources": opponent["move_sources"],

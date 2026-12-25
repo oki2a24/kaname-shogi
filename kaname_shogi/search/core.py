@@ -21,6 +21,7 @@ def search[N, M](
     pruning: bool,
     preferred_move: M | None = None,
     forbid_null_remaining_two: bool = False,
+    null_remaining_two_margin: int = 300,
     response_map: Mapping[M, M] | None = None,
     collect_responses: dict[M, M] | None = None,
     counters: SearchCounters | None = None,
@@ -42,6 +43,8 @@ def search[N, M](
     （F。並び替えのみで値は変わらない。非合法なら何もしない）。
     collect_responsesには根候補手ごとに今回選ばれた応手を記録する。
     countersとiteration_depthは記録専用で結果を変えない。
+    null_remaining_two_marginは残り深さ2で要求する境界超過量で、
+    既定300は既存方式の条件。候補方式だけが500を渡す。
     """
     adapted = ControlledSearchOperations(
         lambda current, control: PreparedRoot(None),
@@ -58,6 +61,7 @@ def search[N, M](
         pruning=pruning,
         preferred_move=preferred_move,
         forbid_null_remaining_two=forbid_null_remaining_two,
+        null_remaining_two_margin=null_remaining_two_margin,
         response_map=response_map,
         collect_responses=collect_responses,
         counters=counters,
@@ -76,6 +80,7 @@ def search_controlled[N, M](
     pruning: bool,
     preferred_move: M | None = None,
     forbid_null_remaining_two: bool = False,
+    null_remaining_two_margin: int = 300,
     response_map: Mapping[M, M] | None = None,
     collect_responses: dict[M, M] | None = None,
     counters: SearchCounters | None = None,
@@ -98,6 +103,7 @@ def search_controlled[N, M](
         pruning=pruning,
         preferred_move=preferred_move,
         forbid_null_remaining_two=forbid_null_remaining_two,
+        null_remaining_two_margin=null_remaining_two_margin,
         response_map=response_map,
         collect_responses=collect_responses,
         counters=counters,
@@ -114,6 +120,7 @@ def _search[N, M](
     pruning: bool,
     preferred_move: M | None = None,
     forbid_null_remaining_two: bool = False,
+    null_remaining_two_margin: int = 300,
     response_map: Mapping[M, M] | None = None,
     collect_responses: dict[M, M] | None = None,
     counters: SearchCounters | None = None,
@@ -193,8 +200,8 @@ def _search[N, M](
         # 実際の手を全部読む前にこの枝を切る。条件は、根でないこと、
         # 残り深さ2以上、静的評価が既に境界の外側にあること
         # （残り深さ2ではパス後の確認が静的評価だけになるため、
-        # 境界を300以上越えていること。事前診断で誤切断が
-        # 差300未満に集中したため）、
+        # 境界をマージン以上越えていること。既定300は事前診断で
+        # 誤切断が差300未満に集中したためで、候補は500を使う）、
         # 詰み評価（終端成分）が絡まないこと、直前がパスでないこと。
         # パス後の探索は深さを通常より1手余分に減らす（削減量1）。
         # 深さ上限4の本探索では削減量2にするとパス後の読みが静的評価
@@ -212,13 +219,24 @@ def _search[N, M](
             bound = upper if inspected.maximizing else lower
             if bound is not None and bound[0] == 0:
                 static = operations.evaluate(current)
-                margin = 300 if remaining == 2 else 0
-                beyond = (
-                    static[1] >= bound[1] + margin
+                margin = null_remaining_two_margin if remaining == 2 else 0
+                excess = (
+                    static[1] - bound[1]
                     if inspected.maximizing
-                    else static[1] <= bound[1] - margin
+                    else bound[1] - static[1]
                 )
+                beyond = excess >= margin
+                if (
+                    counters is not None
+                    and remaining == 2
+                    and static[0] == 0
+                    and 300 <= excess < 500
+                    and not beyond
+                ):
+                    counters.record_nmp_remaining_two_suppressed()
                 if static[0] == 0 and beyond:
+                    if counters is not None and remaining == 2:
+                        counters.record_nmp_remaining_two_excess(excess)
                     null_node = operations.null_move(current)
                     if null_node is not None:
                         if inspected.maximizing:

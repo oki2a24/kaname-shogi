@@ -13,6 +13,9 @@ class SearchCounters:
     nmp_attemptsはヌルムーブ剪定の試行を
     (反復深さ, 最大側か, 残り深さ) ごとに試行・成功・失敗で数える。
     f_applicationsは前回反復の応手を根直下で先頭へ移した回数。
+    nmp_remaining_two_min_excessは残り深さ2試行の境界超過最小値、
+    nmp_remaining_two_suppressed_300_499は境界超過300以上500未満で
+    剪定を見送った回数（マージン500の発火証拠）。
     いずれも数えるだけで探索結果を変えない。
     """
 
@@ -22,6 +25,8 @@ class SearchCounters:
         default_factory=dict
     )
     f_applications: int = 0
+    nmp_remaining_two_min_excess: int | None = None
+    nmp_remaining_two_suppressed_300_499: int = 0
 
     def record_nmp(
         self, iteration_depth: int, maximizing: bool, remaining: int, success: bool
@@ -38,6 +43,25 @@ class SearchCounters:
         )
         counts["attempts"] += 1
         counts["success" if success else "fail"] += 1
+
+    def record_nmp_remaining_two_excess(self, excess: int) -> None:
+        """残り深さ2試行の境界超過を記録する操作。
+
+        引数: excessは静的評価が境界を越えた量（0以上）。
+        副作用: 最小値を更新する。探索結果は変えない。
+        """
+        if (
+            self.nmp_remaining_two_min_excess is None
+            or excess < self.nmp_remaining_two_min_excess
+        ):
+            self.nmp_remaining_two_min_excess = excess
+
+    def record_nmp_remaining_two_suppressed(self) -> None:
+        """境界超過300以上500未満で見送った残り深さ2剪定を数える操作。
+
+        副作用: 見送り回数を1増やす。探索結果は変えない。
+        """
+        self.nmp_remaining_two_suppressed_300_499 += 1
 
     def to_record(self) -> dict[str, object]:
         """対局記録へ出す形の辞書を返す読み取り操作。
@@ -57,4 +81,8 @@ class SearchCounters:
                 )
             },
             "f_applications": self.f_applications,
+            "nmp_remaining_two_min_excess": self.nmp_remaining_two_min_excess,
+            "nmp_remaining_two_suppressed_300_499": (
+                self.nmp_remaining_two_suppressed_300_499
+            ),
         }
