@@ -5,7 +5,9 @@ USI Difficultyの方式について、作られた順序と、強さ順測定の
 測定し、15方式目のAlphaBeta4Lv1Orderedは2026-12-16〜17に
 AlphaBeta4Lv1との直接対局で測定した（後述）。その後に追加した
 AlphaBeta4Lv1OrderedFast（Fast）の配置は2026-12-23に
-選別結果で決めた（末尾の節）。
+選別結果で決めた。その後に追加した
+AlphaBeta4Lv1OrderedFastLeaf（葉チェック方式）の配置は
+2026-12-26に本判定結果で決めた（いずれも末尾の節）。
 
 1. 隣接13組・320局（事前宣言:
    [2026-12-14-strength-order-predeclaration.md](plans/2026-12-14-strength-order-predeclaration.md)）
@@ -73,6 +75,8 @@ Difficulty宣言順もこの順に並べ替えたため、将棋所の初期選�
 6. AlphaBeta4Q2 / AlphaBeta4Q4（2026-11-08）
 7. AlphaBeta4Lv1、続いてAlphaBeta1〜3Lv1（2026-12-13）
 8. AlphaBeta4Lv1Ordered（2026-12-16、駒取り・成り優先の手の並び替え）
+9. AlphaBeta4Lv1OrderedFast（2026-12-23、合法手生成の高速化2件）
+10. AlphaBeta4Lv1OrderedFastLeaf（2026-12-26、葉チェック高速化）
 
 ## 測定結果（隣接13組）
 
@@ -199,3 +203,53 @@ FastはOrderedと深さ・評価・並び替えが同じで、合法手生成の
 Orderedだけ高速化を切る仕組み（fast_movegen）により、Fastと
 Orderedの差は高速化だけに分離できる。学習コンテンツは
 この2件を対象に別途作る。
+
+## 葉チェック方式の測定と配置（2026-12-26）
+
+AlphaBeta4Lv1OrderedFastLeaf（以下、葉チェック方式）は、Fastに
+葉チェックだけを加えた方式である。葉（残り深さ0、根でない、
+静止探索なし）では合法手を全列挙・並び替えせず、合法手が1手
+あるかだけを調べる。根と静止探索方式では従来どおり全列挙する。
+選ぶ手と評価値を変えない等価な高速化であり、速くなった分だけ
+同じ持ち時間で深く読める。深さ・評価・並び替えはFastと同じで、
+Fastは葉チェックなしのまま残し、差を直接対局で測れるようにした。
+
+| 段階 | 条件 | 結果 |
+| --- | --- | --- |
+| 診断 | 固定200局面・固定深さ3・時間無制限 | 手・評価値・訪問ノード数200/200一致、速度比中央値6.67（VM測定、Mac実戦値ではない） |
+| 選別 | Fast対、0分＋秒読み5秒、20局、並列8 | 18勝1分1敗、得点率92.5%、無効0（強さ・速度の証拠にはしない） |
+| 本判定 | Fast対、1分＋秒読み10秒、最大160局、並列6 | 40局33勝4分3敗、得点率87.5%、LLR4.079でSPRT上側境界2.944到達、無効0 |
+
+本判定の完了深さ平均は葉チェック方式3.01／Fast2.41、
+深さ4第1候補到達率は葉チェック方式57.6%／Fast10.4%である。
+事前宣言と結果は
+[2026-12-26-leaf-legal-check-diagnostic-predeclaration.md](plans/2026-12-26-leaf-legal-check-diagnostic-predeclaration.md)、
+[2026-12-26-leaf-check-screening-predeclaration.md](plans/2026-12-26-leaf-check-screening-predeclaration.md)、
+[2026-12-26-leaf-check-main-judgment-predeclaration.md](plans/2026-12-26-leaf-check-main-judgment-predeclaration.md)
+にあり、生データは `data/leaf-legal-check/`、
+`data/leaf-check-screening/`、`data/leaf-check-main-judgment/`
+配下にある。
+
+配置は本判定結果に基づき、Difficulty宣言順を
+葉チェック方式 → Fast → Ordered → AlphaBeta4Lv1 → 以下従来どおり、
+とした。ただしUSI Difficultyの既定値はFastのままである。要は
+まだFastと対局しておらず、次の対戦相手はFastであるため、
+開いたときにFastが選ばれている状態を保ち、段飛ばしを避ける。
+エンジン内部の初期方針も既定値と揃えてFastのままである。
+要がFastに勝った時点で、既定値と旧Fastの扱いを改めて判断する。
+
+注意: ShogiHome側に前回の選択が保存されていて既定値より
+優先される可能性がある。その場合は初回だけ手でFastを選び直す。
+反映後にShogiHomeで実際に開いて、Difficulty一覧の最上位に
+葉チェック方式が現れ、初期選択がFastであることを確認する。
+
+### 葉チェックの内訳（学習対象）
+
+探索の末端（葉）では、局面の評価値と「合法手があるか」だけが
+必要であり、合法手の一覧そのものは使わない。従来は葉でも
+合法手を全列挙して並び替えていたため、その作業が探索時間の
+大きな部分を占めていた。葉チェックは、最初の合法手が見つかった
+時点で止まる調査に置き換える。詰み・合法手なし・打ち歩詰め・
+王手中の判定は従来どおりであり、等価性は診断200局面と
+終局判定テストで確認した。学習素材は
+[leaf-legal-check.md](learning/leaf-legal-check.md) にある。

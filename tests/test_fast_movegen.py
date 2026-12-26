@@ -195,7 +195,7 @@ class FastPolicyTests(unittest.TestCase):
         self.assertIn(result.response.move, legal_moves(position))
 
     def test_usi_difficulty_lists_fast_first_as_default(self):
-        """USI DifficultyでFastが最上位に並び既定値もFastである。
+        """USI Difficultyで既定値がFastでありFastが葉チェック方式の次に並ぶ。
 
         why: 選別でOrderedを上回ったFastが最上位でなく既定値も
         Fastでないと、要の次の対戦相手として開いたときに選ばれないため。
@@ -219,6 +219,7 @@ class FastPolicyTests(unittest.TestCase):
         )
         self.assertIn(
             "type combo default AlphaBeta4Lv1OrderedFast "
+            "var AlphaBeta4Lv1OrderedFastLeaf "
             "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
             "var AlphaBeta4Lv1 var AlphaBeta2Lv1",
             option_line,
@@ -261,8 +262,8 @@ class FastPolicyTests(unittest.TestCase):
             )
         self.assertEqual(calls, [_fast_policy()])
 
-    def test_cli_choice_17_selects_fast_policy(self):
-        """通常CLIの17番で高速化あり方式を選べる。
+    def test_cli_choice_16_selects_fast_policy(self):
+        """通常CLIの16番で高速化あり方式を選べる。
 
         why: CLI選択肢への追加漏れで、CVC操作確認や対局で
         新方式を使えない誤りを検出するため。

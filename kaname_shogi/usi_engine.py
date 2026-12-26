@@ -54,6 +54,13 @@ _USI_DIFFICULTY_VALUES = {
     "alphabeta4lv1orderedfast": (
         MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST
     ),
+    # AlphaBeta4Lv1OrderedFastLeafはFastに葉チェック（葉では合法手の
+    # 有無だけを調べる等価高速化）だけを加えた方式である。
+    # 2026-12-26の本判定でFastに40局33勝4分3敗・得点率87.5%で
+    # 最上位に置いた（docs/methods.md）。
+    "alphabeta4lv1orderedfastleaf": (
+        MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_LEAF
+    ),
     # 旧設定名を受け入れながら、選択欄はUの集計方法が分かる名称にする。
     "materialundefendedpiece": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
     "materialundefendedpiececount": MoveSelectionPolicy.MATERIAL_UNDEFENDED_PIECE,
@@ -437,8 +444,12 @@ def _run_session(read_line, output_fn, rng, config, cancel_input) -> None:
                     # 既定値をFastに明示する。要がOrderedに55手で勝ち
                     # 弱い・不自然と言ったため、次の対戦相手である
                     # Fastを開いたときに選ばれている状態にする。
+                    # 2026-12-26に葉チェック方式を最上位へ追加したが、
+                    # 要はまだFastと対局していないため、既定値は
+                    # Fastのままにして段飛ばしを避ける。
                     "option name Difficulty type combo "
                     "default AlphaBeta4Lv1OrderedFast "
+                    "var AlphaBeta4Lv1OrderedFastLeaf "
                     "var AlphaBeta4Lv1OrderedFast "
                     "var AlphaBeta4Lv1Ordered var AlphaBeta4Lv1 "
                     "var AlphaBeta2Lv1 "

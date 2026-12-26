@@ -328,6 +328,7 @@ class OrderedPolicyTests(unittest.TestCase):
             line for line in outputs if line.startswith("option name Difficulty")
         )
         self.assertIn(
+            "var AlphaBeta4Lv1OrderedFastLeaf "
             "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
             "var AlphaBeta4Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1",
             option_line,

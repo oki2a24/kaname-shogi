@@ -1,15 +1,18 @@
 """葉では合法手の有無だけを調べる等価高速化（案2e）の契約を確認する。"""
 
 import unittest
+from fractions import Fraction
 from random import Random
+from unittest.mock import patch
 
-from kaname_shogi import game_search
+from kaname_shogi import cli, game_search, usi_engine
 from kaname_shogi.model import Side
-from kaname_shogi.movegen import MoveSelectionPolicy
+from kaname_shogi.movegen import MoveSelectionPolicy, SearchCompletion, SearchResult
 from kaname_shogi.search import alpha_beta, shogi
 from kaname_shogi.search.diagnostics import SearchCounters
 from kaname_shogi.search_control import SearchControl
 from kaname_shogi.sfen import parse_sfen
+from kaname_shogi.time_management import TimeManagementConfig
 
 KINGS = "8k/9/9/9/9/9/9/9/K8 b - 1"
 MATE = "3pkp3/3p1p3/4RG3/9/9/9/9/9/K8 b - 1"
@@ -120,6 +123,91 @@ class LeafCheckPolicyWiringTests(unittest.TestCase):
         )
         self.assertEqual(fast.leaf_checks, 0)
         self.assertEqual(candidate.response.move, fast.response.move)
+
+
+class LeafCheckPublicWiringTests(unittest.TestCase):
+    """葉チェック方式の公開配線（USI Difficulty・通常CLI）の契約。"""
+
+    def _run_usi(self, commands):
+        """USI命令列を実行し、出力行の一覧を返す。"""
+        outputs = []
+        iterator = iter(commands)
+
+        def read():
+            try:
+                return next(iterator)
+            except StopIteration as error:
+                raise EOFError from error
+
+        usi_engine.run_usi_engine(
+            read,
+            outputs.append,
+            time_config=TimeManagementConfig(20, Fraction(2), Fraction(3, 4), 2000),
+        )
+        return outputs
+
+    def test_usi_difficulty_lists_leaf_first_but_default_stays_fast(self):
+        """USI Difficultyで葉チェック方式が最上位、既定値はFastのままである。
+
+        why: 最上位でないと強さ順の表示が測定結果と食い違い、既定値が
+        葉チェック方式になると、要の次の対戦相手であるFastを飛ばすため。
+        """
+        outputs = self._run_usi(["usi"])
+        option_line = next(
+            line for line in outputs if line.startswith("option name Difficulty")
+        )
+        self.assertIn(
+            "type combo default AlphaBeta4Lv1OrderedFast "
+            "var AlphaBeta4Lv1OrderedFastLeaf "
+            "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
+            "var AlphaBeta4Lv1 var AlphaBeta2Lv1",
+            option_line,
+        )
+
+    def test_usi_setoption_leaf_applies_leaf_policy(self):
+        """USIでAlphaBeta4Lv1OrderedFastLeafを選ぶと葉チェック方式で探索する。
+
+        why: 宣言に名前があっても対応表のキーが誤っていると、選択が
+        無言で既定のFastのままになる誤りを検出するため。
+        """
+        calls = []
+
+        def choose(position, policy, rng, control):
+            calls.append(policy)
+            return SearchResult(SearchCompletion.COMPLETE, None)
+
+        with patch.object(usi_engine, "search_move", side_effect=choose):
+            self._run_usi(
+                [
+                    "setoption name Difficulty value AlphaBeta4Lv1OrderedFastLeaf",
+                    "position startpos moves 7g7f",
+                    "go",
+                    "quit",
+                ]
+            )
+        self.assertEqual(
+            calls,
+            [MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_LEAF],
+        )
+
+    def test_cli_choice_17_selects_leaf_policy(self):
+        """通常CLIの17番で葉チェック方式を選べる。
+
+        why: CLI選択肢への追加漏れで、CVC操作確認や対局で
+        新方式を使えない誤りを検出するため。
+        """
+        outputs = []
+        answers = iter(["17"])
+        policy = cli.choose_move_selection_policy(
+            input_fn=lambda: next(answers), output_fn=outputs.append
+        )
+        self.assertEqual(
+            policy, MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_LEAF
+        )
+        self.assertIn(
+            "17: 探索手数：αβ最大4手＋Lv1手作り評価＋並び替え＋高速化＋葉チェック",
+            outputs[0],
+        )
 
 
 if __name__ == "__main__":

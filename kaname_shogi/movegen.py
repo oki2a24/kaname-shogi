@@ -61,8 +61,9 @@ class MoveSelectionPolicy(Enum):
     # 高速化だけの差を直接対局で測れるようにする。
     FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST = auto()
     # Fast方式に葉チェック（葉では合法手の有無だけを調べる等価高速化、
-    # 案2e）を加えた選別候補。内部専用で、Difficulty・CLI・USIへは
-    # 公開しない。採用判断は本人の別承認による。
+    # 案2e）を加えた方式。2026-12-26の本判定（Fastに40局33勝4分3敗、
+    # 得点率87.5%）で採用し、Difficulty最上位へ公開した。既定値は
+    # 要の次の対戦相手であるFastのままにし、段飛ばしを避ける。
     FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_LEAF = auto()
     MATERIAL_ROOK_MOBILITY = auto()
     MATERIAL_KING_SAFETY_MATERIAL_ONLY = auto()

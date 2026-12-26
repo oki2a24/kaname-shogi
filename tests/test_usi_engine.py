@@ -196,6 +196,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
                 "id author kaname-shogi project",
                 "option name Difficulty type combo "
                 "default AlphaBeta4Lv1OrderedFast "
+                "var AlphaBeta4Lv1OrderedFastLeaf "
                 "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
                 "var AlphaBeta4Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1 "
                 "var TwoPlyMaterial var AlphaBeta4 "
@@ -259,6 +260,7 @@ class UsiEngineFunctionTests(unittest.TestCase):
                 "id author kaname-shogi project",
                 "option name Difficulty type combo "
                 "default AlphaBeta4Lv1OrderedFast "
+                "var AlphaBeta4Lv1OrderedFastLeaf "
                 "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
                 "var AlphaBeta4Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1 "
                 "var TwoPlyMaterial var AlphaBeta4 "
@@ -1187,6 +1189,7 @@ class UsiEngineProcessTests(unittest.TestCase):
                 reader.read_line(),
                 "option name Difficulty type combo "
                 "default AlphaBeta4Lv1OrderedFast "
+                "var AlphaBeta4Lv1OrderedFastLeaf "
                 "var AlphaBeta4Lv1OrderedFast var AlphaBeta4Lv1Ordered "
                 "var AlphaBeta4Lv1 var AlphaBeta2Lv1 var AlphaBeta3Lv1 "
                 "var TwoPlyMaterial var AlphaBeta4 "
