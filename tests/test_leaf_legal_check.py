@@ -1,8 +1,11 @@
 """葉では合法手の有無だけを調べる等価高速化（案2e）の契約を確認する。"""
 
 import unittest
+from random import Random
 
+from kaname_shogi import game_search
 from kaname_shogi.model import Side
+from kaname_shogi.movegen import MoveSelectionPolicy
 from kaname_shogi.search import alpha_beta, shogi
 from kaname_shogi.search.diagnostics import SearchCounters
 from kaname_shogi.search_control import SearchControl
@@ -86,13 +89,37 @@ class LeafLegalCheckTests(unittest.TestCase):
         """
         position = parse_sfen(INITIAL).position
         counters = SearchCounters()
-        operations = shogi.make_quiescence_operations(
-            Side.SENTE, 1, counters=counters
-        )
+        operations = shogi.make_quiescence_operations(Side.SENTE, 1, counters=counters)
         alpha_beta.search_controlled(
             position, 1, operations, SearchControl(None, 0, now_ns=lambda: 0)
         )
         self.assertEqual(counters.leaf_checks, 0)
+
+
+class LeafCheckPolicyWiringTests(unittest.TestCase):
+    def test_candidate_policy_fires_leaf_check_on_game_path(self):
+        """候補方式が実対局経路で葉チェックを発火させる。
+
+        方式名だけ追加して配線を忘れ、Fastと同一のまま選別する
+        配線漏れを検出する。Fast側は葉チェックを使わないことも見る。
+        """
+        position = parse_sfen(KINGS).position
+        control = SearchControl(None, 0, now_ns=lambda: 0)
+        candidate = game_search.search_move_detailed(
+            position,
+            MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_LEAF,
+            Random(1),
+            control,
+        )
+        self.assertGreater(candidate.leaf_checks, 0)
+        fast = game_search.search_move_detailed(
+            position,
+            MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST,
+            Random(1),
+            SearchControl(None, 0, now_ns=lambda: 0),
+        )
+        self.assertEqual(fast.leaf_checks, 0)
+        self.assertEqual(candidate.response.move, fast.response.move)
 
 
 if __name__ == "__main__":

@@ -137,9 +137,7 @@ def _summary(records):
             else None
         ),
         "leaf_checks_total": sum(r["candidate"]["leaf_checks"] for r in records),
-        "leaf_terminals_total": sum(
-            r["candidate"]["leaf_terminals"] for r in records
-        ),
+        "leaf_terminals_total": sum(r["candidate"]["leaf_terminals"] for r in records),
     }
 
 

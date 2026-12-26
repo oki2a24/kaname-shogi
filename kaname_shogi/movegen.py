@@ -60,6 +60,10 @@ class MoveSelectionPolicy(Enum):
     # 有効にした方式。AlphaBeta4Lv1Orderedは高速化なしのまま残し、
     # 高速化だけの差を直接対局で測れるようにする。
     FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST = auto()
+    # Fast方式に葉チェック（葉では合法手の有無だけを調べる等価高速化、
+    # 案2e）を加えた選別候補。内部専用で、Difficulty・CLI・USIへは
+    # 公開しない。採用判断は本人の別承認による。
+    FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_LEAF = auto()
     MATERIAL_ROOK_MOBILITY = auto()
     MATERIAL_KING_SAFETY_MATERIAL_ONLY = auto()
     MATERIAL_KING_SAFETY = auto()

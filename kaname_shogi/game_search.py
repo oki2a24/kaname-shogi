@@ -7,6 +7,7 @@ from . import movegen
 from .model import Position
 from .move import Move
 from .search import iterative_deepening, shogi
+from .search.diagnostics import SearchCounters
 from .search.result import ControlledCompletion
 from .search_control import SearchControl
 
@@ -44,6 +45,7 @@ _LV1_DEPTHS = {
     _LV1_POLICY: 4,
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED: 4,
     movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST: 4,
+    movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_LEAF: 4,
 }
 # 手の並び替えを有効化する方式。深さ・評価はAlphaBeta4Lv1と揃え、
 # 並び替えだけの効果を分けて測れるようにする。
@@ -51,7 +53,13 @@ _ORDERED_POLICIES = frozenset(
     {
         movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED,
         movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST,
+        movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_LEAF,
     }
+)
+# 葉チェック（案2e）を使う選別候補。Fastとの差は葉の合法手全列挙を
+# 有無確認へ置き換える点だけにし、深さ・評価・並び替えは揃える。
+_LEAF_CHECK_POLICIES = frozenset(
+    {movegen.MoveSelectionPolicy.FOUR_PLY_ALPHA_BETA_LV1_ORDERED_FAST_LEAF}
 )
 # 合法手生成の高速化2件を使わない方式。AlphaBeta4Lv1Orderedだけが
 # 高速化なしの速度を保ち、Fast方式（高速化あり）との直接対局で
@@ -82,6 +90,8 @@ class GameSearchResult:
     completed_depth: int | None
     used_fallback: bool | None
     used_partial: bool = False
+    leaf_checks: int = 0
+    leaf_terminals: int = 0
 
 
 def _pruning_for(policy: movegen.MoveSelectionPolicy) -> bool:
@@ -163,14 +173,21 @@ def search_move_detailed(
             movegen.search_move(position, policy, rng, control), None, None, None
         )
     additional_depth = _QUIESCENCE_DEPTHS.get(policy)
+    counters = SearchCounters() if policy in _LEAF_CHECK_POLICIES else None
     if additional_depth is None:
         pruning = _pruning_for(policy)
         if policy in _LV1_DEPTHS:
+            leaf_kwargs = (
+                {"counters": counters, "leaf_legal_check": True}
+                if policy in _LEAF_CHECK_POLICIES
+                else {}
+            )
             operations = shogi.make_controlled_operations(
                 position.side_to_move,
                 evaluation="lv1",
                 move_ordering=policy in _ORDERED_POLICIES,
                 fast_movegen=policy not in _SLOW_MOVEGEN_POLICIES,
+                **leaf_kwargs,
             )
         else:
             operations = shogi.make_controlled_operations(position.side_to_move)
@@ -209,6 +226,8 @@ def search_move_detailed(
         None if result.last_completed is None else result.last_completed.depth,
         used_fallback,
         result.used_evaluated_partial,
+        0 if counters is None else counters.leaf_checks,
+        0 if counters is None else counters.leaf_terminals,
     )
 
 

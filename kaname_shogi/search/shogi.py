@@ -8,8 +8,8 @@ from ..model import PieceType, Position, Side
 from ..move import BoardMove, Move
 from ..movegen import (
     fast_movegen_scope,
-    has_legal_move,
     first_legal_move_controlled,
+    has_legal_move,
     is_in_check,
     legal_moves,
     legal_moves_controlled,
@@ -140,9 +140,7 @@ def make_operations(
         # ないため、空でないことだけを示す調査結果を返す。
         with fast_movegen_scope(fast_movegen):
             if has_legal_move(position):
-                return NodeInspection(
-                    (), position.side_to_move == perspective, None
-                )
+                return NodeInspection((), position.side_to_move == perspective, None)
             return _inspection(position, (), perspective, evaluation)
 
     return SearchOperations(
@@ -290,9 +288,7 @@ def make_controlled_operations(
             if not result.completed:
                 return _interrupted(control)
             if result.moves:
-                return NodeInspection(
-                    (), position.side_to_move == perspective, None
-                )
+                return NodeInspection((), position.side_to_move == perspective, None)
             if counters is not None:
                 counters.leaf_terminals += 1
             return _inspection(position, (), perspective, evaluation)

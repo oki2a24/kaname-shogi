@@ -685,6 +685,8 @@ def _run_computer_turn(
                     else detailed.search_completion.name.lower()
                 ),
                 "completed_depth": detailed.completed_depth,
+                "leaf_checks": detailed.leaf_checks,
+                "leaf_terminals": detailed.leaf_terminals,
                 "move_source": move_source,
                 "sfen_before": sfen_before,
             }

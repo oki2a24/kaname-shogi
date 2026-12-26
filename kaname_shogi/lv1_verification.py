@@ -132,7 +132,12 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
                 candidate_side: MoveSelectionPolicy[str(task["candidate_policy"])],
                 opponent_side: MoveSelectionPolicy[str(task["opponent_policy"])],
             },
-            clock_settings=CLOCK_SETTINGS,
+            clock_settings=CliClockSettings(
+                initial_time_ms=int(
+                    str(task.get("initial_time_ms", CLOCK_SETTINGS.initial_time_ms))
+                ),
+                byoyomi_ms=int(str(task.get("byoyomi_ms", CLOCK_SETTINGS.byoyomi_ms))),
+            ),
             event_sink=events.append,
             opening_random_plies=OPENING_RANDOM_PLIES,
         )
@@ -153,6 +158,19 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
         and e.get("policy") == str(task["candidate_policy"])
         and e.get("applied")
     ]
+    opponent_turns = [
+        e
+        for e in events
+        if e.get("event") == "turn_result"
+        and e.get("policy") == str(task["opponent_policy"])
+        and e.get("applied")
+    ]
+    opponent_depth_counts: dict[str, int] = {}
+    for e in opponent_turns:
+        depth_key = (
+            "none" if e.get("completed_depth") is None else str(e["completed_depth"])
+        )
+        opponent_depth_counts[depth_key] = opponent_depth_counts.get(depth_key, 0) + 1
     depths = [
         int(str(e["completed_depth"]))
         for e in candidate_turns
@@ -182,6 +200,17 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
         "candidate_moves": len(candidate_turns),
         "candidate_move_sources": move_sources,
         "candidate_completed_depths": depth_counts,
+        "opponent_moves": len(opponent_turns),
+        "opponent_completed_depths": opponent_depth_counts,
+        "candidate_leaf_checks": sum(
+            int(str(e.get("leaf_checks") or 0)) for e in candidate_turns
+        ),
+        "candidate_leaf_terminals": sum(
+            int(str(e.get("leaf_terminals") or 0)) for e in candidate_turns
+        ),
+        "opponent_leaf_checks": sum(
+            int(str(e.get("leaf_checks") or 0)) for e in opponent_turns
+        ),
     }
 
 
@@ -191,6 +220,7 @@ def _expected_tasks(
     opponent_policy: MoveSelectionPolicy,
     pairs: int,
     seed_base: int,
+    clock_settings: CliClockSettings = CLOCK_SETTINGS,
 ) -> list[dict[str, object]]:
     """カードの全予定局を組順に返す読み取り操作。"""
     tasks: list[dict[str, object]] = []
@@ -205,6 +235,8 @@ def _expected_tasks(
                     "candidate_side": candidate_side,
                     "candidate_policy": candidate_policy.name,
                     "opponent_policy": opponent_policy.name,
+                    "initial_time_ms": clock_settings.initial_time_ms,
+                    "byoyomi_ms": clock_settings.byoyomi_ms,
                 }
             )
     return tasks
@@ -248,6 +280,8 @@ def _load_done(
             "candidate_side",
             "candidate_policy",
             "opponent_policy",
+            "initial_time_ms",
+            "byoyomi_ms",
         ):
             if record.get(key) != task[key]:
                 raise ValueError(f"結果の条件が予定と一致しません: {game_id} {key}")
@@ -277,6 +311,7 @@ def run_card(
     workers: int = WORKERS,
     batch_pairs: int = 10,
     early_stop: bool = False,
+    clock_settings: CliClockSettings = CLOCK_SETTINGS,
 ) -> dict[str, object]:
     """先後交換ペアの対局カードを実行し、結果を逐次保存する操作。
 
@@ -295,7 +330,12 @@ def run_card(
         raise ValueError("pairs・workers・batch_pairsは正の整数が必要です")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     expected = _expected_tasks(
-        card_name, candidate_policy, opponent_policy, pairs, seed_base
+        card_name,
+        candidate_policy,
+        opponent_policy,
+        pairs,
+        seed_base,
+        clock_settings,
     )
     done = _load_done(output_path, expected)
 
