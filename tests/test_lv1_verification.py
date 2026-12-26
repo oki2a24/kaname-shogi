@@ -146,13 +146,13 @@ class CandidateAggregationTest(unittest.TestCase):
                     "completed_depth": None,
                     "move_source": "legal_fallback",
                 },
-                # 相手側は数えない。
+                # 相手側は候補集計へ数えない。深さ4完了は相手側に数える。
                 {
                     "event": "turn_result",
                     "policy": "TWO_PLY_MATERIAL",
                     "applied": True,
-                    "completed_depth": None,
-                    "move_source": "unknown",
+                    "completed_depth": 4,
+                    "move_source": "completed_iteration",
                 },
                 {
                     "event": "game_end",
@@ -185,3 +185,6 @@ class CandidateAggregationTest(unittest.TestCase):
             record["candidate_completed_depths"],
             {"2": 1, "1": 1, "none": 1},
         )
+        # 深さ4第1候補到達は完了深さ4、または完了深さ3の部分採用だけ。
+        self.assertEqual(record["candidate_depth4_first_candidate_moves"], 0)
+        self.assertEqual(record["opponent_depth4_first_candidate_moves"], 1)

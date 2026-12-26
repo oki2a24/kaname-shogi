@@ -165,6 +165,20 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
         and e.get("policy") == str(task["opponent_policy"])
         and e.get("applied")
     ]
+
+    def depth4_first_candidate_moves(turns: list[dict[str, object]]) -> int:
+        # 深さ4第1候補到達: 深さ4完了、または完了深さ3で部分採用
+        # （深さ4反復で第1候補を評価し終えたが完了できなかった手）。
+        return sum(
+            1
+            for e in turns
+            if e.get("completed_depth") == 4
+            or (
+                e.get("completed_depth") == 3
+                and e.get("move_source") == "evaluated_partial"
+            )
+        )
+
     opponent_depth_counts: dict[str, int] = {}
     for e in opponent_turns:
         depth_key = (
@@ -210,6 +224,12 @@ def _play_one_game(task: dict[str, object]) -> dict[str, object]:
         ),
         "opponent_leaf_checks": sum(
             int(str(e.get("leaf_checks") or 0)) for e in opponent_turns
+        ),
+        "candidate_depth4_first_candidate_moves": depth4_first_candidate_moves(
+            candidate_turns
+        ),
+        "opponent_depth4_first_candidate_moves": depth4_first_candidate_moves(
+            opponent_turns
         ),
     }
 
