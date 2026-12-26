@@ -1,0 +1,22 @@
+{
+  "card": "screening-leaf-check-vs-fast",
+  "games": 20,
+  "wins": 18,
+  "draws": 1,
+  "losses": 1,
+  "invalid": 0,
+  "score_rate": 0.925,
+  "llr": 2.341817539693772,
+  "decision": "screening-passed",
+  "reasons": {
+    "checkmate": 18,
+    "perpetual_check_loss": 1,
+    "repetition": 1
+  },
+  "elapsed_seconds": 692.5,
+  "output_path": "data/leaf-check-screening/screening.jsonl",
+  "candidate_leaf_checks": 6973403,
+  "candidate_leaf_terminals": 2162,
+  "opponent_leaf_checks": 0,
+  "finished_at": "2026-12-26T11:54:48+0900"
+}
