@@ -1,0 +1,4 @@
+main-leaf-check-vs-fast: 20局 15勝3分2敗（無効0） 得点率0.825 LLR1.737 adopt
+main-leaf-check-vs-fast: 20局 15勝3分2敗（無効0） 得点率0.825 LLR1.737 continue
+main-leaf-check-vs-fast: 40局 33勝4分3敗（無効0） 得点率0.875 LLR4.079 adopt
+{"card": "main-leaf-check-vs-fast", "games": 40, "wins": 33, "draws": 4, "losses": 3, "invalid": 0, "score_rate": 0.875, "llr": 4.079073335641678, "decision": "main-passed", "reasons": {"repetition": 4, "checkmate": 35, "perpetual_check_loss": 1}, "elapsed_seconds": 2759.6, "output_path": "data/leaf-check-main-judgment/main.jsonl", "candidate_leaf_checks": 44863404, "candidate_leaf_terminals": 19407, "opponent_leaf_checks": 0, "candidate_moves": 1975, "opponent_moves": 1960, "candidate_depth4_first_candidate_moves": 1137, "candidate_depth4_first_candidate_rate": 0.5756962025316456, "opponent_depth4_first_candidate_moves": 203, "opponent_depth4_first_candidate_rate": 0.10357142857142858, "wall_elapsed_seconds": 6174.3, "finished_at": "2026-12-26T15:01:16+0900"}
