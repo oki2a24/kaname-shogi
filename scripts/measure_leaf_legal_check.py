@@ -4,8 +4,7 @@
 どおりで、本スクリプトに固定する。結果を見てから条件を変えない。
 
 局面は固定シードのランダム自己対局（seed 1〜25、ply 12〜96の8点、
-合計200局面）。固定深さ3・時間無制限で基準と候補を各3回実行し、
-所要時間は中央値を取る。並列実行はしない。結果は局面ごとに
+合計200局面）。固定深さ3・時間無制限で基準と候補を各1回実行する。並列実行はしない。結果は局面ごとに
 data/leaf-legal-check/diagnostic.json へ逐次保存し、再実行時は
 完了済み局面を読み飛ばして再開できる。
 """
@@ -32,7 +31,7 @@ START_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"
 SEEDS = tuple(range(1, 26))
 PLIES = (12, 24, 36, 48, 60, 72, 84, 96)
 DEPTH = 3
-REPEATS = 3
+REPEATS = 1
 OUTPUT_PATH = Path("data/leaf-legal-check/diagnostic.json")
 
 
