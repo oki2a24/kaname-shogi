@@ -12,6 +12,8 @@ class NodeInspection[M]:
     """順序付き手・最大側か否か・終端評価を表す調査結果データ。
 
     継続時は手がありterminal_scoreはNone。終端時は手が空で評価がある。
+    葉専用調査（inspect_leaf）だけは例外で、合法手がある場合も手一覧を
+    省いて空にし、terminal_scoreはNoneとする。葉では手一覧を使わない。
     終端評価は静的評価より優先される。局面や手を変更しない。
     """
 
@@ -31,6 +33,9 @@ class SearchOperations[N, M]:
     inspect: Callable[[N], NodeInspection[M]]
     advance: Callable[[N, M], N]
     evaluate: Callable[[N], Score]
+    # 葉（残り深さ0、根でない）専用の調査。合法手の有無と終端評価だけを
+    # 確定すればよく、movesは全合法手でなくてよい。Noneならinspectを使う。
+    inspect_leaf: Callable[[N], NodeInspection[M]] | None = None
 
 
 @dataclass(frozen=True)
@@ -75,4 +80,10 @@ class ControlledSearchOperations[N, M]:
             Score | SearchInterrupted | QuiescenceLimit,
         ]
         | None
+    ) = None
+    # 葉（残り深さ0、根でない、search_leafなし）専用の調査。
+    # 合法手の有無と終端評価だけを確定すればよく、movesは全合法手で
+    # なくてよい。Noneならinspectを使う。
+    inspect_leaf: (
+        Callable[[N, SearchControl], NodeInspection[M] | SearchInterrupted] | None
     ) = None

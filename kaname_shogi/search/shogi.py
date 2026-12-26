@@ -8,6 +8,7 @@ from ..model import PieceType, Position, Side
 from ..move import BoardMove, Move
 from ..movegen import (
     fast_movegen_scope,
+    has_legal_move,
     first_legal_move_controlled,
     is_in_check,
     legal_moves,
@@ -92,6 +93,7 @@ def make_operations(
     evaluation: str = "material",
     move_ordering: bool = False,
     fast_movegen: bool = True,
+    leaf_legal_check: bool = False,
 ) -> SearchOperations[Position, Move]:
     """開始側perspectiveに視点を固定した将棋用操作セットを返す。
 
@@ -108,6 +110,10 @@ def make_operations(
             事前除外、玉位置キャッシュ参照）を使うかどうか。既定Trueは
             従来の速度で、FalseはAlphaBeta4Lv1Orderedの高速化なしの
             速度に戻す。選ぶ手と評価値はどちらでも変わらない。
+        leaf_legal_check: 葉（残り深さ0、根でない）では合法手を
+            全列挙せず、合法手が1手あるかだけを調べるかどうか。
+            終端判定だけが要る葉では答えが変わらない等価高速化で、
+            既定Falseは従来どおり全列挙する。
 
     局面は引数として受け取り、元局面を変更しない。合法手生成と王手確認は
     既存規則へ委譲し、非終端の合法手を再利用する。履歴による終局は扱わない。
@@ -129,10 +135,21 @@ def make_operations(
         with fast_movegen_scope(fast_movegen):
             return position_after_move(position, move)
 
+    def inspect_leaf(position: Position) -> NodeInspection[Move]:
+        # 葉では終局かどうかだけが要る。合法手があれば手一覧は使われ
+        # ないため、空でないことだけを示す調査結果を返す。
+        with fast_movegen_scope(fast_movegen):
+            if has_legal_move(position):
+                return NodeInspection(
+                    (), position.side_to_move == perspective, None
+                )
+            return _inspection(position, (), perspective, evaluation)
+
     return SearchOperations(
         inspect,
         advance,
         evaluate,
+        inspect_leaf=inspect_leaf if leaf_legal_check else None,
     )
 
 
@@ -182,6 +199,7 @@ def make_controlled_operations(
     evaluation: str = "material",
     move_ordering: bool = False,
     fast_movegen: bool = True,
+    leaf_legal_check: bool = False,
 ) -> ControlledSearchOperations[Position, Move]:
     """開始側視点の将棋用制御付き操作セットを作る操作。
 
@@ -196,6 +214,9 @@ def make_controlled_operations(
         fast_movegen: 合法手生成の高速化2件を使うかどうか。
             make_operationsの同名引数と同じで、既定Trueは従来の速度、
             Falseは高速化なしの速度に戻す。
+        leaf_legal_check: 葉では合法手の有無だけを調べるかどうか。
+            make_operationsの同名引数と同じで、既定Falseは従来どおり。
+            countersがあれば葉チェック回数と終端回数を記録する。
 
     戻り値:
         同じSearchControlで準備・合法手調査・遷移を行う操作セット。
@@ -254,11 +275,34 @@ def make_controlled_operations(
             return _interrupted(control)
         return AdvancedNode(result.position)
 
+    def inspect_leaf(
+        position: Position, control: SearchControl
+    ) -> NodeInspection[Move] | SearchInterrupted:
+        # 葉では終局かどうかだけが要る。最初の合法手で止まる調査を使い、
+        # 全合法手の列挙と並び替えを省く。合法手がある場合の手一覧は
+        # 葉では使われない。
+        if counters is not None:
+            counters.leaf_checks += 1
+        with fast_movegen_scope(fast_movegen):
+            result = first_legal_move_controlled(
+                position, control=control, protect_first_legal=False
+            )
+            if not result.completed:
+                return _interrupted(control)
+            if result.moves:
+                return NodeInspection(
+                    (), position.side_to_move == perspective, None
+                )
+            if counters is not None:
+                counters.leaf_terminals += 1
+            return _inspection(position, (), perspective, evaluation)
+
     return ControlledSearchOperations(
         prepare,
         inspect,
         advance,
         lambda position: _evaluate(position, perspective, evaluation),
+        inspect_leaf=inspect_leaf if leaf_legal_check else None,
     )
 
 

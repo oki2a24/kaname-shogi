@@ -34,6 +34,11 @@ def search[N, M](
         lambda current, control: operations.inspect(current),
         lambda current, move, control: AdvancedNode(operations.advance(current, move)),
         operations.evaluate,
+        inspect_leaf=(
+            None
+            if operations.inspect_leaf is None
+            else lambda current, control: operations.inspect_leaf(current)
+        ),
     )
     result = _search(
         node, depth, adapted, None, pruning=pruning, preferred_move=preferred_move
@@ -96,7 +101,17 @@ def _search[N, M](
         visits += 1
         if stopped := interrupted():
             return stopped
-        inspected = operations.inspect(current, control)
+        # 葉では合法手の有無と終端評価だけが要る。静止探索がある場合は
+        # 葉の合法手一覧が必要なため、通常の調査を使う。
+        if (
+            remaining == 0
+            and not root
+            and operations.search_leaf is None
+            and operations.inspect_leaf is not None
+        ):
+            inspected = operations.inspect_leaf(current, control)
+        else:
+            inspected = operations.inspect(current, control)
         if isinstance(inspected, SearchInterrupted):
             return inspected
         if stopped := interrupted():
